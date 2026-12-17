@@ -68,7 +68,8 @@
     "questionLabel": "Aapka Sawal (submit se pehle edit kar sakte hain)",
     "questionPlaceholder": "Jaise: Chlorophyll plants ko khana banane mein kaise madad karta hai?",
     "submitBtn": "Textbook Jawab Paayein",
-    "solving": "Textbook padh kar jawab taiyar ho raha hai..."
+    "solving": "Textbook padh kar jawab taiyar ho raha hai...",
+    "camera": "Photo lo"
   },
   "answer": {
     "title": "Aapka Explanation",
@@ -84,7 +85,9 @@
     "loadingAudio": "Audio taiyar ho raha hai...",
     "fallbackNotice": "Audio ke liye aapke device ki built-in voice use ho rahi hai.",
     "quizCta": "3-Question Quiz Practice Karein",
-    "askAnother": "Ek Aur Sawal Poochho"
+    "askAnother": "Ek Aur Sawal Poochho",
+    "audioError": "Audio nahi mil raha. Phir try karo.",
+    "voiceMissing": "Aapka device doosri language mein padh sakta hai."
   },
   "quiz": {
     "title": "Quick Chapter Quiz",
@@ -95,9 +98,14 @@
     "scoreTitle": "Aapka Score",
     "correct": "Sahi",
     "incorrect": "Revise Karein",
-    "explanation": "Samjhauta",
+    "explanation": "Jawab ki wajah",
     "newQuiz": "Naya Quiz Try Karein",
-    "backDashboard": "Dashboard par Jayein"
+    "backDashboard": "Dashboard par Jayein",
+    "missing": "Yeh quiz ab available nahi hai. Practice ke liye naya quiz shuru karein.",
+    "already": "Is quiz ke answers pehle hi submit ho chuke hain.",
+    "rightAnswer": "Sahi jawab",
+    "yours": "Aapka jawab",
+    "submitting": "Answers submit ho rahe hain…"
   },
   "teacher": {
     "title": "Teacher Analytics Dashboard",
@@ -108,7 +116,9 @@
     "misunderstood": "Commonly Confusing Concepts",
     "recentQuestions": "Haal ke Student Sawal",
     "loading": "Analytics load ho raha hai...",
-    "noData": "Abhi tak koi student doubt record nahi hua hai."
+    "noData": "Abhi tak koi student doubt record nahi hua hai.",
+    "empty": "Abhi koi data nahi hai.",
+    "otherChapter": "Doosra chapter"
   },
   "common": {
     "loading": "Load ho raha hai...",
@@ -129,5 +139,16 @@
     "TIMEOUT": "Kaafi waqt lag gaya. Phir try karein.",
     "NETWORK": "Internet connection check karke phir try karein.",
     "INVALID_RESPONSE": "Response padh nahi paaye. Phir try karein."
+  },
+  "topics": {
+    "Chlorophyll": "Chlorophyll",
+    "Photosynthesis": "Photosynthesis",
+    "Stomata": "Stomata",
+    "Parasitism": "Parasitism",
+    "Symbiosis": "Symbiosis",
+    "Nitrogen fixation": "Nitrogen fixation",
+    "Saprotrophs": "Saprotrophs",
+    "Nutrition": "Nutrition",
+    "general": "General sawaal"
   }
 }

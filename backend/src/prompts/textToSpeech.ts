@@ -1,3 +1,4 @@
+import type { Part } from '@google/genai';
 import type { LanguageCode } from '../types/api.js';
 
 const DELIVERY: Record<LanguageCode, string> = {
@@ -8,7 +9,7 @@ const DELIVERY: Record<LanguageCode, string> = {
     'Conversational Hinglish, pronouncing Romanized Hindi as Hindi and English terms in Indian English',
 };
 
-export function speechPart(text: string, language: LanguageCode) {
+export function speechPart(text: string, language: LanguageCode): Part {
   return {
     text: text.trim(),
     speechMetadata: { style: DELIVERY[language] + '. Speak slowly and warmly like a teacher.' },

@@ -1,4 +1,4 @@
-import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { AppConfig } from './env.js';
@@ -18,11 +18,14 @@ export function initFirebase(config: AppConfig): FirebaseServices {
   const app =
     existing ??
     initializeApp({
-      credential: cert({
-        projectId: config.firebaseProjectId,
-        clientEmail: config.firebaseClientEmail,
-        privateKey: config.firebasePrivateKey,
-      }),
+      projectId: config.firebaseProjectId,
+      credential: config.firebaseUseAdc
+        ? applicationDefault()
+        : cert({
+            projectId: config.firebaseProjectId,
+            clientEmail: config.firebaseClientEmail,
+            privateKey: config.firebasePrivateKey,
+          }),
     });
 
   return {

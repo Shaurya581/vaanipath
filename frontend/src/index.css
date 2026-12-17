@@ -52,3 +52,12 @@
     }
   }
 }
+
+@layer components {
+  .study-panel { @apply rounded-2xl border border-border bg-white p-5 sm:p-7 shadow-sm min-w-0; }
+  .study-title { @apply text-2xl sm:text-3xl tracking-tight font-extrabold text-navy leading-snug; }
+  .study-heading { @apply text-lg font-bold text-navy leading-snug; }
+  .study-action { @apply inline-flex items-center justify-center gap-2 min-h-12 rounded-xl px-4 py-3 font-bold text-center bg-teal-dark text-white hover:bg-teal-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed; }
+  .study-outline { @apply inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2 font-semibold text-center bg-white text-navy border border-slate-400 hover:bg-slate-50 disabled:opacity-60; }
+  .study-action svg, .study-outline svg { @apply shrink-0 size-5; }
+}

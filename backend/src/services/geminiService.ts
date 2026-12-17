@@ -14,6 +14,7 @@ import { buildQuizPrompt, QUIZ_RESPONSE_SCHEMA } from '../prompts/quizGenerator.
 import { buildSpeechToTextPrompt, buildTransliterationPrompt } from '../prompts/speechToText.js';
 import type { DoubtAnswer, LanguageCode, QuizQuestionFull } from '../types/api.js';
 import {
+  photoReference,
   containsEvidence,
   containsInlineCitation,
   unavailableAnswer,
@@ -182,6 +183,7 @@ export function createGeminiService(config: AppConfig): GeminiService {
       }
 
       const prompt = buildDoubtSolverPrompt({
+        photo: Boolean(input.imageBuffer),
         questionText: input.questionText,
         language: input.language,
         chapterName: input.chapterName,
@@ -226,7 +228,8 @@ export function createGeminiService(config: AppConfig): GeminiService {
         { language: input.language, evidence: chapterEvidence ?? null }
       );
       if (
-        !reference.isAvailableInText ||
+        !answer.isAvailableInText ||
+        (!photo && !reference.isAvailableInText) ||
         containsInlineCitation([
           answer.directAnswer,
           ...answer.stepByStepExplanation,
@@ -234,7 +237,15 @@ export function createGeminiService(config: AppConfig): GeminiService {
         ]) ||
         !hasExpectedScript(answer.directAnswer, input.language) ||
         !answer.stepByStepExplanation.length ||
-        !answer.stepByStepExplanation.every((line) => hasExpectedScript(line, input.language)) ||
+        !answer.stepByStepExplanation.every(
+          (line) =>
+            hasExpectedScript(line, input.language) ||
+            (['hi', 'ta'].includes(input.language) &&
+              /[A-Z]/.test(line) &&
+              line
+                .split(/[\s+→=⇌-]+/u)
+                .every((token) => /^\d*(?:[A-Z][a-z]?[0-9₀-₉]*)+$/u.test(token)))
+        ) ||
         !answer.importantConcepts.length ||
         !answer.importantConcepts.every((line) => line.trim())
       ) {
@@ -242,14 +253,36 @@ export function createGeminiService(config: AppConfig): GeminiService {
       }
 
       if (photo) {
-        if (!imageEvidence) return unavailableAnswer(input.language);
-        // Do not give the transcription pass the suggested quote, question or chapter.
+        if (!imageEvidence || (answer.textbookReference !== null && !reference.isAvailableInText))
+          return unavailableAnswer(input.language);
         const reading = await ai.models.generateContent({
           model: config.geminiModel,
-          contents: [READ_PHOTO_PROMPT, photo],
+          contents: [
+            READ_PHOTO_PROMPT +
+              JSON.stringify({ chapter: input.chapterName, question: input.questionText, answer }),
+            photo,
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: {
+              type: 'object',
+              properties: { observed: { type: 'string' }, supported: { type: 'boolean' } },
+              required: ['observed', 'supported'],
+            },
+          },
         });
-        if (!containsEvidence(completeText(reading) ?? '', imageEvidence))
+        let proof;
+        try {
+          proof = z
+            .object({ observed: z.string(), supported: z.literal(true) })
+            .parse(JSON.parse(completeText(reading) ?? ''));
+        } catch {
           return unavailableAnswer(input.language);
+        }
+        const textbookReference = photoReference(input.language, imageEvidence, proof.observed);
+        return textbookReference
+          ? { ...answer, textbookReference }
+          : unavailableAnswer(input.language);
       }
       return { ...answer, ...reference };
     },

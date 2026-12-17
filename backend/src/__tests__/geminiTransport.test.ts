@@ -143,7 +143,18 @@ describe('speech output', () => {
         mimeType: 'audio/wav',
         fallbackRecommended: false,
       });
-      const part = (await requests[0].json()).contents[0].parts[0];
+      const body = await requests[0].json();
+      expect(body.contents).toEqual([
+        {
+          role: 'user',
+          parts: [{ text, speechMetadata: { style: expect.stringContaining(name) } }],
+        },
+      ]);
+      expect(body.generationConfig.speechConfig).toEqual({
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } },
+      });
+      expect(body.generationConfig).not.toHaveProperty('speechMetadata');
+      const part = body.contents[0].parts[0];
       expect(part.text).toBe(text);
       expect(part.speechMetadata?.style).toContain(name);
     }
@@ -262,29 +273,64 @@ describe('section evidence and availability', () => {
   );
 
   const photo = { ...input, imageBuffer: Buffer.from('fixture'), imageMimeType: 'image/png' };
-  const visible = 'The energy comes from the sun.';
-  it('checks the model citation against an independent reading of the photo', async () => {
-    const { service, requests } = setup(
-      JSON.stringify({ ...result, imageEvidence: visible }),
-      visible
+  it.each([
+    ['hi', 'पत्तियाँ भोजन बनाती हैं।'],
+    ['ta', 'இலைகள் உணவு தயாரிக்கின்றன.'],
+  ] as const)('allows formulas in %s explanations', async (language, directAnswer) => {
+    const { service } = setup(
+      JSON.stringify({
+        ...result,
+        directAnswer,
+        stepByStepExplanation: [directAnswer, '6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂'],
+      })
     );
-    const answer = await service.solveDoubt(photo);
-    expect(answer).toMatchObject({
+    expect((await service.solveDoubt({ ...input, language })).isAvailableInText).toBe(true);
+  });
+  it('allows ordinary prose while rejecting citation claims', async () => {
+    for (const [line, ok] of [
+      ['Section 1 shows the first leaf. Part 2 shows its stem.', true],
+      ['See Section 999 for details.', false],
+      ['Plants make food (Section 999).', false],
+      ['Section 999 states that plants make food.', false],
+      ['See Sections 999 and 1000.', false],
+    ] as const) {
+      const { service } = setup(JSON.stringify({ ...result, directAnswer: line }));
+      expect((await service.solveDoubt(input)).isAvailableInText).toBe(ok);
+    }
+  });
+  const visible = 'Solar energy';
+  const proof = (observed: string, supported = true) => JSON.stringify({ observed, supported });
+  it('checks diagram labels independently without imposing summary wording', async () => {
+    const { service, requests } = setup(
+      JSON.stringify({
+        ...result,
+        textbookReference: null,
+        chapterEvidence: null,
+        imageEvidence: visible,
+      }),
+      proof('Leaf → Solar energy')
+    );
+    expect(await service.solveDoubt(photo)).toMatchObject({
       isAvailableInText: true,
-      textbookReference: 'Section 1.2: Photosynthesis',
+      textbookReference: 'Uploaded textbook photo',
     });
     const check = (await requests[1].json()).contents[0].parts;
     expect(check[0].text).not.toContain(visible);
     expect(check[0].text).not.toContain(chapterText);
     expect(check[1].inlineData).toEqual({ data: 'Zml4dHVyZQ==', mimeType: 'image/png' });
   });
-
-  it.each([null, visible])(
-    'fails closed if a photo cannot substantiate %s',
-    async (imageEvidence) => {
+  it.each([
+    [null, proof(visible), null],
+    [visible, proof('unrelated'), null],
+    [visible, proof(visible, false), null],
+    [visible, proof(visible), 'Page 999'],
+    ['a', proof('a'), null],
+  ])(
+    'fails closed for unsupported photo evidence %#',
+    async (imageEvidence, verification, textbookReference) => {
       const { service } = setup(
-        JSON.stringify({ ...result, imageEvidence }),
-        'Something unrelated appears here.'
+        JSON.stringify({ ...result, textbookReference, imageEvidence }),
+        verification!
       );
       expect(await service.solveDoubt(photo)).toMatchObject(unavailable);
     }

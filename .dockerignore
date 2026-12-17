@@ -1,0 +1,17 @@
+**
+!backend/
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/tsconfig.build.json
+!backend/src/
+!backend/src/**
+!firebase/
+!firebase/seed/
+!firebase/seed/chapters.json
+!firebase/seed/demoAnalytics.json
+**/node_modules
+**/.env*
+**/*.pem
+**/*firebase-adminsdk*.json
+**/*serviceAccount*.json

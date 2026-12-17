@@ -71,6 +71,31 @@ export function validateTextbookReference(
 
 export function containsInlineCitation(lines: string[]): boolean {
   const locator =
-    /(?:\b(?:pages?|pp?\.?|sections?|para(?:graph)?s?)|पृष्ठ|पेज|अनुभाग|खंड|पैराग्राफ|பக்கம்|பகுதி|பத்தி|பிரிவு)\s*(?:no\.?|number|संख्या|எண்)?\s*[:.#-]?\s*\p{N}/iu;
-  return lines.some((line) => locator.test(line));
+    /(?:\b(?:pages?|pp?\.?|para(?:graph)?s?)|पृष्ठ|पेज|अनुभाग|खंड|पैराग्राफ|பக்கம்|பகுதி|பத்தி|பிரிவு)\s*(?:no\.?|number|संख्या|எண்)?\s*[:.#-]?\s*\p{N}/iu;
+  const sectionClaim =
+    /(?:see|refer to|according to|as (?:shown|described) in|textbook|chapter|from|in)\s+(?:sections?|parts?)\s*\p{N}|[([]\s*sections?\s*\d+|\bsections?\s+\d+\s+(?:states?|says?|explains?|describes?|mentions?|of the textbook)\b|\bsection\s+\d+[.]\d+|^\s*section\s+\d+\s*$/iu;
+  return lines.some((line) => locator.test(line) || sectionClaim.test(line));
+}
+
+const photoLabels = {
+  en: 'Uploaded textbook photo',
+  hi: 'अपलोड की गई पाठ्यपुस्तक की तस्वीर',
+  ta: 'பதிவேற்றிய பாடநூல் படம்',
+  hinglish: 'Upload ki gayi textbook photo',
+};
+export function photoReference(language: LanguageCode, evidence: string, observed: string) {
+  const clean = (s: string) =>
+    s
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+      .trim();
+  const label = clean(evidence);
+  if (
+    !/\p{L}/u.test(label) ||
+    (label.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 2 ||
+    !(' ' + clean(observed) + ' ').includes(' ' + label + ' ')
+  )
+    return null;
+  return photoLabels[language];
 }

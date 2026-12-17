@@ -1,0 +1,27 @@
+{
+  "apiVersion": "serving.knative.dev/v1",
+  "kind": "Service",
+  "metadata": { "name": "vaanipath-api" },
+  "spec": {
+    "template": {
+      "spec": {
+        "serviceAccountName": "vaanipath-api@PROJECT_ID.iam.gserviceaccount.com",
+        "timeoutSeconds": 60,
+        "containerConcurrency": 6,
+        "containers": [{
+          "image": "IMAGE_BY_DIGEST",
+          "ports": [{ "containerPort": 8080 }],
+          "resources": { "limits": { "cpu": "1", "memory": "2Gi" } },
+          "env": [
+            { "name": "NODE_ENV", "value": "production" },
+            { "name": "ENABLE_DEMO_MODE", "value": "false" },
+            { "name": "FIREBASE_USE_ADC", "value": "true" },
+            { "name": "FIREBASE_PROJECT_ID", "value": "PROJECT_ID" },
+            { "name": "FRONTEND_ORIGIN", "value": "https://PROJECT_ID.web.app" },
+            { "name": "GEMINI_API_KEY", "valueFrom": { "secretKeyRef": { "name": "vaanipath-gemini", "key": "1" } } }
+          ]
+        }]
+      }
+    }
+  }
+}

@@ -68,7 +68,8 @@
     "questionLabel": "Your Question (edit before submitting)",
     "questionPlaceholder": "e.g., How does chlorophyll help plants make food?",
     "submitBtn": "Get Textbook Answer",
-    "solving": "Reading textbook & preparing answer..."
+    "solving": "Reading textbook & preparing answer...",
+    "camera": "Take a photo"
   },
   "answer": {
     "title": "Your Explanation",
@@ -84,7 +85,9 @@
     "loadingAudio": "Preparing audio...",
     "fallbackNotice": "Using your device's built-in voice for playback.",
     "quizCta": "Practice 3-Question Quiz",
-    "askAnother": "Ask Another Doubt"
+    "askAnother": "Ask Another Doubt",
+    "audioError": "Audio is unavailable. Please try again.",
+    "voiceMissing": "Your device may use a different language for playback."
   },
   "quiz": {
     "title": "Quick Chapter Quiz",
@@ -97,7 +100,12 @@
     "incorrect": "Needs Review",
     "explanation": "Explanation",
     "newQuiz": "Try Another Quiz",
-    "backDashboard": "Back to Dashboard"
+    "backDashboard": "Back to Dashboard",
+    "missing": "This quiz is no longer open. Start a new one to practise.",
+    "already": "This quiz has already been submitted.",
+    "rightAnswer": "Correct answer",
+    "yours": "Your answer",
+    "submitting": "Submitting answers…"
   },
   "teacher": {
     "title": "Teacher Analytics Dashboard",
@@ -108,7 +116,9 @@
     "misunderstood": "Commonly Misunderstood Concepts",
     "recentQuestions": "Recent Student Questions",
     "loading": "Loading analytics...",
-    "noData": "No student doubts recorded yet."
+    "noData": "No student doubts recorded yet.",
+    "empty": "No data yet.",
+    "otherChapter": "Other chapter"
   },
   "common": {
     "loading": "Loading...",
@@ -129,5 +139,16 @@
     "TIMEOUT": "This took too long. Please try again.",
     "NETWORK": "Check your internet connection and try again.",
     "INVALID_RESPONSE": "We could not read the response. Please try again."
+  },
+  "topics": {
+    "Chlorophyll": "Chlorophyll",
+    "Photosynthesis": "Photosynthesis",
+    "Stomata": "Stomata",
+    "Parasitism": "Parasitism",
+    "Symbiosis": "Symbiosis",
+    "Nitrogen fixation": "Nitrogen fixation",
+    "Saprotrophs": "Saprotrophs",
+    "Nutrition": "Nutrition",
+    "general": "General question"
   }
 }

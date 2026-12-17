@@ -10,6 +10,7 @@ const EnvSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_TTS_MODEL: z.string().default('gemini-3.8-flash-tts'),
+  FIREBASE_USE_ADC: z.enum(['true', 'false']).default('false'),
   FIREBASE_PROJECT_ID: z.string().optional().default(''),
   FIREBASE_CLIENT_EMAIL: z.string().optional().default(''),
   FIREBASE_PRIVATE_KEY: z.string().optional().default(''),
@@ -24,6 +25,7 @@ export interface AppConfig {
   geminiModel: string;
   geminiTtsModel: string;
   firebaseProjectId: string;
+  firebaseUseAdc: boolean;
   firebaseClientEmail: string;
   firebasePrivateKey: string;
   geminiConfigured: boolean;
@@ -38,6 +40,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
   const firebaseClientEmail = parsed.FIREBASE_CLIENT_EMAIL.trim();
   const firebasePrivateKey = parsed.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n').trim();
 
+  const firebaseUseAdc = parsed.FIREBASE_USE_ADC === 'true';
+  if (firebaseUseAdc && (!firebaseProjectId || firebaseClientEmail || firebasePrivateKey)) {
+    throw new Error('Firebase ADC needs a project ID and no explicit service account keys');
+  }
+
   // Demo mode is disabled in production by default unless explicitly enabled.
   const demoModeEnabled =
     parsed.ENABLE_DEMO_MODE !== undefined
@@ -51,14 +58,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
     geminiApiKey,
     geminiModel: parsed.GEMINI_MODEL,
     geminiTtsModel: parsed.GEMINI_TTS_MODEL,
+    firebaseUseAdc,
     firebaseProjectId,
     firebaseClientEmail,
     firebasePrivateKey,
     geminiConfigured: geminiApiKey.length > 0,
     firebaseConfigured:
-      firebaseProjectId.length > 0 &&
-      firebaseClientEmail.length > 0 &&
-      firebasePrivateKey.length > 0,
+      firebaseUseAdc ||
+      (firebaseProjectId.length > 0 &&
+        firebaseClientEmail.length > 0 &&
+        firebasePrivateKey.length > 0),
     demoModeEnabled,
   };
 }
