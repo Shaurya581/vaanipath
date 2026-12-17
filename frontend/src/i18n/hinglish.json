@@ -1,0 +1,112 @@
+{
+  "appName": "VaaniPath",
+  "tagline": "Voice-First AI Study Companion",
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "askDoubt": "Doubt Poochho",
+    "teacher": "Teacher View",
+    "login": "Sign In",
+    "logout": "Sign Out",
+    "languageLabel": "Bhasha"
+  },
+  "landing": {
+    "badge": "NCERT Class 7 Science • Chapter 1",
+    "heroTitle": "Apni Bhasha Mein Har Textbook Page Samjho",
+    "heroSubtitle": "Apni textbook page ki photo khincho, English, Hindi, Hinglish ya Tamil mein bolkar ya likhkar sawal poochho, aur aasaan step-by-step jawab suno.",
+    "ctaStart": "Padhai Shuru Karein",
+    "ctaDemoStudent": "Demo Student Try Karein",
+    "ctaDemoTeacher": "Teacher Dashboard Dekhein",
+    "cycleTitle": "Aapka Complete Learning Cycle",
+    "cycleSteps": {
+      "photo": "Page ki Photo Lo",
+      "ask": "Bolkar ya Likhkar Poochho",
+      "understand": "Textbook-Grounded Jawab",
+      "listen": "Suno aur Quiz Practice Karo"
+    }
+  },
+  "auth": {
+    "title": "VaaniPath mein Swagat hai",
+    "subtitle": "Sign in karein ya turant demo session start karein.",
+    "emailLabel": "Email Address",
+    "passwordLabel": "Password",
+    "signInBtn": "Email se Sign In Karein",
+    "googleBtn": "Google se Continue Karein",
+    "demoDivider": "Ya turant try karein",
+    "demoStudent": "Demo Student (Class 7)",
+    "demoTeacher": "Demo Teacher",
+    "firebaseUnavailable": "Firebase client configure nahi hai. Neeche Demo Student ya Demo Teacher mode use karein."
+  },
+  "dashboard": {
+    "welcome": "Wapas swagat hai",
+    "chapterCardTitle": "Active Chapter",
+    "chapterName": "NCERT Class 7 Science — Chapter 1: Nutrition in Plants",
+    "askDoubt": "Naya Doubt Poochho",
+    "takeQuiz": "Quick Quiz Do",
+    "recentTitle": "Haal ke Sawal",
+    "noRecent": "Abhi tak koi sawal nahi poocha gaya hai. Textbook page upload karein ya bolkar poochhein!",
+    "viewAnswer": "Jawab Dekhein"
+  },
+  "doubtSolver": {
+    "title": "Apna Doubt Poochho",
+    "subtitle": "Textbook ki photo upload karein (optional) aur bolkar ya likhkar sawal poochhein.",
+    "chapterLabel": "Chapter",
+    "uploadTitle": "Textbook Page Photo (JPG / PNG, max 8 MB)",
+    "uploadBtn": "Photo Upload ya Capture Karein",
+    "removeImage": "Photo Hatayein",
+    "invalidFile": "Please 8 MB se chhoti valid JPG, JPEG ya PNG image chunein.",
+    "micStart": "Bolne ke liye Tap Karein",
+    "micStop": "Recording Rokein",
+    "transcribing": "Sun kar likh rahe hain...",
+    "micError": "Microphone access nahi mila. Permission check karein ya sawal type karein.",
+    "questionLabel": "Aapka Sawal (submit se pehle edit kar sakte hain)",
+    "questionPlaceholder": "Jaise: Chlorophyll plants ko khana banane mein kaise madad karta hai?",
+    "submitBtn": "Textbook Jawab Paayein",
+    "solving": "Textbook padh kar jawab taiyar ho raha hai..."
+  },
+  "answer": {
+    "title": "Aapka Explanation",
+    "directAnswer": "Seedha Jawab",
+    "stepByStep": "Step-by-Step Samjhauta",
+    "concepts": "Important Concepts",
+    "reference": "Textbook Reference",
+    "notInText": "Yeh topic diye gaye textbook chapter mein nahi mila.",
+    "listenTitle": "Jawab Sunein",
+    "play": "Play",
+    "pause": "Pause",
+    "replay": "Dobara Suno",
+    "loadingAudio": "Audio taiyar ho raha hai...",
+    "fallbackNotice": "Audio ke liye aapke device ki built-in voice use ho rahi hai.",
+    "quizCta": "3-Question Quiz Practice Karein",
+    "askAnother": "Ek Aur Sawal Poochho"
+  },
+  "quiz": {
+    "title": "Quick Chapter Quiz",
+    "subtitle": "Aapke chapter par aadharit 3 sawal",
+    "generating": "3 sawalon ka quiz ban raha hai...",
+    "questionOf": "Sawal",
+    "submitBtn": "Answers Submit Karein",
+    "scoreTitle": "Aapka Score",
+    "correct": "Sahi",
+    "incorrect": "Revise Karein",
+    "explanation": "Samjhauta",
+    "newQuiz": "Naya Quiz Try Karein",
+    "backDashboard": "Dashboard par Jayein"
+  },
+  "teacher": {
+    "title": "Teacher Analytics Dashboard",
+    "subtitle": "Chapters ke common student doubts aur concepts (anonymised).",
+    "totalQuestions": "Total Doubts Pooche Gaye",
+    "topDoubts": "Sabse Zyada Pooche Gaye Doubts",
+    "chapterDist": "Chapter-wise Doubt Distribution",
+    "misunderstood": "Commonly Confusing Concepts",
+    "recentQuestions": "Haal ke Student Sawal",
+    "loading": "Analytics load ho raha hai...",
+    "noData": "Abhi tak koi student doubt record nahi hua hai."
+  },
+  "common": {
+    "loading": "Load ho raha hai...",
+    "errorGeneric": "Kuch gadbad ho gayi. Please dobara try karein.",
+    "retry": "Dobara Try Karein"
+  }
+}

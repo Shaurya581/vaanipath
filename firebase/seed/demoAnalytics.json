@@ -1,0 +1,82 @@
+[
+  {
+    "questionId": "demo-q-1",
+    "userId": "demo-anon-1",
+    "chapterId": "class7-science-ch1",
+    "questionText": "What is the role of chlorophyll in photosynthesis?",
+    "language": "en",
+    "textbookReference": "Section 1.2: Photosynthesis — Food Making Process in Plants",
+    "aiResponse": {
+      "directAnswer": "Chlorophyll is the green pigment in leaves that captures sunlight energy needed to make food.",
+      "stepByStepExplanation": [
+        "Leaves contain a green pigment called chlorophyll.",
+        "Chlorophyll absorbs energy from sunlight.",
+        "Plants use this captured energy to combine carbon dioxide and water into carbohydrates and oxygen."
+      ],
+      "importantConcepts": ["Chlorophyll", "Photosynthesis", "Sunlight"],
+      "textbookReference": "Section 1.2: Photosynthesis — Food Making Process in Plants",
+      "isAvailableInText": true
+    },
+    "createdAt": "2026-12-17T09:00:00.000Z"
+  },
+  {
+    "questionId": "demo-q-2",
+    "userId": "demo-anon-2",
+    "chapterId": "class7-science-ch1",
+    "questionText": "Stomata kya hote hain aur leaves mein kahan hote hain?",
+    "language": "hinglish",
+    "textbookReference": "Section 1.2: Photosynthesis — Food Making Process in Plants",
+    "aiResponse": {
+      "directAnswer": "Stomata leaves ki surface par chhote pores (chhed) hote hain jo carbon dioxide andar lene mein madad karte hain.",
+      "stepByStepExplanation": [
+        "Leaves ki surface par tiny pores hote hain jinhe stomata kehte hain.",
+        "Har stoma ke aas-paas guard cells hote hain.",
+        "Air se carbon dioxide inhi stomata ke through plant ke andar jaati hai."
+      ],
+      "importantConcepts": ["Stomata", "Guard Cells", "Carbon Dioxide"],
+      "textbookReference": "Section 1.2: Photosynthesis — Food Making Process in Plants",
+      "isAvailableInText": true
+    },
+    "createdAt": "2026-12-17T09:30:00.000Z"
+  },
+  {
+    "questionId": "demo-q-3",
+    "userId": "demo-anon-3",
+    "chapterId": "class7-science-ch1",
+    "questionText": "कस्कुटा (अमरबेल) को परजीवी (parasite) क्यों कहा जाता है?",
+    "language": "hi",
+    "textbookReference": "Section 1.3: Other Modes of Nutrition in Plants",
+    "aiResponse": {
+      "directAnswer": "कस्कुटा में क्लोरोफिल नहीं होता, इसलिए वह दूसरे पौधे (host) से बना-बनाया भोजन लेता है।",
+      "stepByStepExplanation": [
+        "कस्कुटा (अमरबेल) में क्लोरोफिल नहीं होता है।",
+        "यह दूसरे हरे पौधे पर चढ़कर उससे पोषण प्राप्त करता है।",
+        "चूंकि यह मेजबान पौधे से भोजन लेता है, इसलिए इसे परजीवी कहा जाता है।"
+      ],
+      "importantConcepts": ["Parasite", "Host", "Cuscuta"],
+      "textbookReference": "Section 1.3: Other Modes of Nutrition in Plants",
+      "isAvailableInText": true
+    },
+    "createdAt": "2026-12-17T10:00:00.000Z"
+  },
+  {
+    "questionId": "demo-q-4",
+    "userId": "demo-anon-4",
+    "chapterId": "class7-science-ch1",
+    "questionText": "ரைசோபியம் பாக்டீரியா பயறு வகை தாவரங்களுக்கு எவ்வாறு உதவுகிறது?",
+    "language": "ta",
+    "textbookReference": "Section 1.3: Other Modes of Nutrition in Plants",
+    "aiResponse": {
+      "directAnswer": "ரைசோபியம் பாக்டீரியா காற்றிலுள்ள நைட்ரஜனை தாவரங்கள் பயன்படுத்தக்கூடிய வடிவமாக மாற்றி கொடுக்கிறது.",
+      "stepByStepExplanation": [
+        "ரைசோபியம் பாக்டீரியா பயறு வகை தாவரங்களின் வேர்களில் வாழ்கிறது.",
+        "இது காற்றிலுள்ள நைட்ரஜனை உறிஞ்சி தாவரங்களுக்கு ஏற்ற வடிவமாக மாற்றுகிறது.",
+        "பதிலுக்கு தாவரம் அந்த பாக்டீரியாவிற்கு உணவும் தங்குமிடமும் வழங்குகிறது."
+      ],
+      "importantConcepts": ["Symbiosis", "Rhizobium", "Nitrogen Fixation"],
+      "textbookReference": "Section 1.3: Other Modes of Nutrition in Plants",
+      "isAvailableInText": true
+    },
+    "createdAt": "2026-12-17T10:15:00.000Z"
+  }
+]

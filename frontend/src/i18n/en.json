@@ -1,0 +1,112 @@
+{
+  "appName": "VaaniPath",
+  "tagline": "Voice-First AI Study Assistant",
+  "nav": {
+    "home": "Home",
+    "dashboard": "Dashboard",
+    "askDoubt": "Ask Doubt",
+    "teacher": "Teacher View",
+    "login": "Sign In",
+    "logout": "Sign Out",
+    "languageLabel": "Language"
+  },
+  "landing": {
+    "badge": "NCERT Class 7 Science • Chapter 1",
+    "heroTitle": "Understand Every Textbook Page in Your Own Language",
+    "heroSubtitle": "Snap a photo of your textbook, ask a question by voice or text in English, Hindi, Hinglish, or Tamil, and listen to simple step-by-step answers.",
+    "ctaStart": "Start Learning",
+    "ctaDemoStudent": "Try Demo Student",
+    "ctaDemoTeacher": "View Teacher Dashboard",
+    "cycleTitle": "Your Complete Learning Cycle",
+    "cycleSteps": {
+      "photo": "Photograph Page",
+      "ask": "Ask by Voice or Text",
+      "understand": "Textbook-Grounded Answer",
+      "listen": "Listen & Practice Quiz"
+    }
+  },
+  "auth": {
+    "title": "Welcome to VaaniPath",
+    "subtitle": "Sign in or try an instant demo session.",
+    "emailLabel": "Email Address",
+    "passwordLabel": "Password",
+    "signInBtn": "Sign In with Email",
+    "googleBtn": "Continue with Google",
+    "demoDivider": "Or try instantly",
+    "demoStudent": "Demo Student (Class 7)",
+    "demoTeacher": "Demo Teacher",
+    "firebaseUnavailable": "Firebase client is not configured. Use Demo Student or Demo Teacher mode below."
+  },
+  "dashboard": {
+    "welcome": "Welcome back",
+    "chapterCardTitle": "Active Chapter",
+    "chapterName": "NCERT Class 7 Science — Chapter 1: Nutrition in Plants",
+    "askDoubt": "Ask a New Doubt",
+    "takeQuiz": "Take Quick Quiz",
+    "recentTitle": "Recent Doubts",
+    "noRecent": "You haven't asked any doubts yet. Upload a textbook page or ask by voice!",
+    "viewAnswer": "View Answer"
+  },
+  "doubtSolver": {
+    "title": "Ask Your Doubt",
+    "subtitle": "Upload a textbook photo (optional) and ask by voice or typing.",
+    "chapterLabel": "Chapter",
+    "uploadTitle": "Textbook Page Photo (JPG / PNG, max 8 MB)",
+    "uploadBtn": "Upload or Take Photo",
+    "removeImage": "Remove Photo",
+    "invalidFile": "Please choose a valid JPG, JPEG, or PNG image under 8 MB.",
+    "micStart": "Tap to Speak",
+    "micStop": "Stop Recording",
+    "transcribing": "Listening and transcribing...",
+    "micError": "Could not access microphone. Please check permissions or type your question.",
+    "questionLabel": "Your Question (edit before submitting)",
+    "questionPlaceholder": "e.g., How does chlorophyll help plants make food?",
+    "submitBtn": "Get Textbook Answer",
+    "solving": "Reading textbook & preparing answer..."
+  },
+  "answer": {
+    "title": "Your Explanation",
+    "directAnswer": "Direct Answer",
+    "stepByStep": "Step-by-Step Explanation",
+    "concepts": "Important Concepts",
+    "reference": "Textbook Reference",
+    "notInText": "This topic was not found in the provided textbook chapter.",
+    "listenTitle": "Listen to Explanation",
+    "play": "Play",
+    "pause": "Pause",
+    "replay": "Replay",
+    "loadingAudio": "Preparing audio...",
+    "fallbackNotice": "Using your device's built-in voice for playback.",
+    "quizCta": "Practice 3-Question Quiz",
+    "askAnother": "Ask Another Doubt"
+  },
+  "quiz": {
+    "title": "Quick Chapter Quiz",
+    "subtitle": "3 questions based on your chapter",
+    "generating": "Creating your 3-question quiz...",
+    "questionOf": "Question",
+    "submitBtn": "Submit Answers",
+    "scoreTitle": "Your Score",
+    "correct": "Correct",
+    "incorrect": "Needs Review",
+    "explanation": "Explanation",
+    "newQuiz": "Try Another Quiz",
+    "backDashboard": "Back to Dashboard"
+  },
+  "teacher": {
+    "title": "Teacher Analytics Dashboard",
+    "subtitle": "Common student doubts and concepts across chapters (anonymised).",
+    "totalQuestions": "Total Doubts Asked",
+    "topDoubts": "Most Frequently Asked Doubts",
+    "chapterDist": "Chapter-wise Doubt Distribution",
+    "misunderstood": "Commonly Misunderstood Concepts",
+    "recentQuestions": "Recent Student Questions",
+    "loading": "Loading analytics...",
+    "noData": "No student doubts recorded yet."
+  },
+  "common": {
+    "loading": "Loading...",
+    "errorGeneric": "Something went wrong. Please try again.",
+    "retry": "Retry"
+  }
+}

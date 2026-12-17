@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env*
+!.env.example
+*.pem
+*serviceAccount*.json
+*firebase-adminsdk*.json
+*.log
+.DS_Store
+.agents/
+.codex/
+.firebase/

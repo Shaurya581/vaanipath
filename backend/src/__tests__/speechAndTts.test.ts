@@ -1,0 +1,130 @@
+import request from 'supertest';
+import { describe, expect, it, vi } from 'vitest';
+import { loadEnv } from '../config/env.js';
+import { createApp } from '../index.js';
+import type { GeminiService } from '../services/geminiService.js';
+
+describe('POST /api/speech/transcribe & POST /api/tts', () => {
+  const config = loadEnv({ NODE_ENV: 'development', ENABLE_DEMO_MODE: 'true' });
+
+  it('transcribes Hinglish in Roman script and Tamil in Tamil script', async () => {
+    const geminiService: GeminiService = {
+      solveDoubt: vi.fn(),
+      transcribeAudio: vi.fn(async ({ language }) => ({
+        transcript:
+          language === 'ta'
+            ? 'இலைகளில் உள்ள பச்சையம் என்ன செய்கிறது?'
+            : 'Leaves mein chlorophyll kya kaam karta hai?',
+        language,
+      })),
+      synthesizeSpeech: vi.fn(),
+      generateQuiz: vi.fn(),
+    };
+
+    const app = createApp(config, { geminiService });
+
+    const validWebm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x00]);
+    const hinglishRes = await request(app)
+      .post('/api/speech/transcribe')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .field('language', 'hinglish')
+      .attach('audio', validWebm, {
+        filename: 'voice.webm',
+        contentType: 'audio/webm',
+      });
+
+    expect(hinglishRes.status).toBe(200);
+    expect(hinglishRes.body.language).toBe('hinglish');
+    expect(hinglishRes.body.transcript).toMatch(/^[A-Za-z0-9\s.,?!'-]+$/);
+
+    const tamilRes = await request(app)
+      .post('/api/speech/transcribe')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .field('language', 'ta')
+      .attach('audio', validWebm, {
+        filename: 'voice.webm',
+        contentType: 'audio/webm',
+      });
+
+    expect(tamilRes.status).toBe(200);
+    expect(tamilRes.body.language).toBe('ta');
+    expect(tamilRes.body.transcript).toMatch(/[\u0B80-\u0BFF]/);
+  });
+
+  it('rejects /api/speech/transcribe with invalid audio file signature', async () => {
+    const app = createApp(config);
+    const res = await request(app)
+      .post('/api/speech/transcribe')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .field('language', 'en')
+      .attach('audio', Buffer.from('not-real-audio'), {
+        filename: 'voice.webm',
+        contentType: 'audio/webm',
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/signature/i);
+  });
+
+  it('rejects /api/speech/transcribe with unsupported language', async () => {
+    const app = createApp(config);
+    const res = await request(app)
+      .post('/api/speech/transcribe')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .field('language', 'es')
+      .attach('audio', Buffer.from('fake-audio'), {
+        filename: 'voice.webm',
+        contentType: 'audio/webm',
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('POST /api/tts returns audioBase64 when available and fallbackRecommended when unavailable', async () => {
+    const geminiOk: GeminiService = {
+      solveDoubt: vi.fn(),
+      transcribeAudio: vi.fn(),
+      synthesizeSpeech: vi.fn(async () => ({
+        audioBase64: 'YXVkaW8tZGF0YQ==',
+        mimeType: 'audio/mp3',
+        fallbackRecommended: false,
+      })),
+      generateQuiz: vi.fn(),
+    };
+
+    const appOk = createApp(config, { geminiService: geminiOk });
+    const resOk = await request(appOk)
+      .post('/api/tts')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .send({ text: 'Plants make food using sunlight.', language: 'en' });
+
+    expect(resOk.status).toBe(200);
+    expect(resOk.body).toEqual({
+      audioBase64: 'YXVkaW8tZGF0YQ==',
+      mimeType: 'audio/mp3',
+      fallbackRecommended: false,
+    });
+
+    const geminiFallback: GeminiService = {
+      solveDoubt: vi.fn(),
+      transcribeAudio: vi.fn(),
+      synthesizeSpeech: vi.fn(async () => ({
+        audioBase64: null,
+        mimeType: null,
+        fallbackRecommended: true,
+        reason: 'GEMINI_API_KEY not configured',
+      })),
+      generateQuiz: vi.fn(),
+    };
+
+    const appFallback = createApp(config, { geminiService: geminiFallback });
+    const resFallback = await request(appFallback)
+      .post('/api/tts')
+      .set('Authorization', 'Bearer demo:student:s1')
+      .send({ text: 'Plants apna khana banate hain.', language: 'hinglish' });
+
+    expect(resFallback.status).toBe(200);
+    expect(resFallback.body.fallbackRecommended).toBe(true);
+    expect(resFallback.body.audioBase64).toBeNull();
+  });
+});
