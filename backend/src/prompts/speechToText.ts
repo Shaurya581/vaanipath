@@ -14,3 +14,12 @@ export function buildSpeechToTextPrompt(language: LanguageCode): string {
     'Return ONLY the transcribed question text with no extra commentary, quotes, or labels.',
   ].join(' ');
 }
+
+export function buildTransliterationPrompt(words: string[]): string {
+  return [
+    'Transliterate each Hindi word into conversational Hinglish in Roman script.',
+    'Return a JSON array containing one Latin word per input word in the same order.',
+    'Do not translate, answer, combine or omit any words.',
+    JSON.stringify(words),
+  ].join('\n');
+}

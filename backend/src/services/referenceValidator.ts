@@ -1,66 +1,76 @@
-export interface ValidatedReference {
-  textbookReference: string | null;
-  isAvailableInText: boolean;
+import type { DoubtAnswer, LanguageCode } from '../types/api.js';
+
+type ValidatedReference = Pick<DoubtAnswer, 'textbookReference' | 'isAvailableInText'>;
+
+const UNAVAILABLE: Record<LanguageCode, string> = {
+  en: 'I cannot verify this answer in the provided text. Please check the question or try another page.',
+  hi: 'दिए गए पाठ से इस उत्तर की पुष्टि नहीं हो सकी। कृपया सवाल जाँचें या दूसरा पन्ना भेजें।',
+  hinglish: 'Diye gaye text se yeh answer verify nahi hua. Sawaal check karo ya doosra page bhejo.',
+  ta: 'கொடுக்கப்பட்ட பாடத்தில் இந்தப் பதிலை உறுதி செய்ய முடியவில்லை. கேள்வியைச் சரிபார்க்கவும் அல்லது வேறு பக்கத்தை அனுப்பவும்.',
+};
+
+export function unavailableAnswer(language: LanguageCode): DoubtAnswer {
+  return {
+    directAnswer: UNAVAILABLE[language],
+    stepByStepExplanation: [],
+    importantConcepts: [],
+    textbookReference: null,
+    isAvailableInText: false,
+  };
 }
 
-/**
- * Validates that a model-returned textbook reference actually corresponds to
- * content or section/page identifiers present in the chapter text.
- * Never allows fabricated section or page citations.
- */
+function normalize(text: string) {
+  return text.normalize('NFC').trim().replace(/\s+/gu, ' ');
+}
+
+// Require a contiguous quotation with complete words, never loose keyword overlap.
+export function containsEvidence(source: string, evidence: string | null): boolean {
+  if (!evidence) return false;
+  const quote = normalize(evidence);
+  if (quote.split(' ').length < 4) return false;
+  const text = normalize(source);
+  const at = text.indexOf(quote);
+  const word = /[\p{L}\p{M}\p{N}]/u;
+  return at >= 0 && !word.test(text[at - 1] ?? '') && !word.test(text[at + quote.length] ?? '');
+}
+
+// The public reference is assembled from the chapter heading, never model prose.
+// Service calls must also supply evidence from the body of that specific section.
 export function validateTextbookReference(
   reference: string | null,
   chapterText: string,
-  isAvailableInText: boolean
+  isAvailableInText: boolean,
+  options?: { language: LanguageCode; evidence: string | null }
 ): ValidatedReference {
-  if (!isAvailableInText || !reference) {
-    return {
-      textbookReference: null,
-      isAvailableInText,
-    };
-  }
+  const missing = { textbookReference: null, isAvailableInText: false };
+  if (!isAvailableInText || !reference) return missing;
+  const citation = /^(?:(?:section|अनुभाग|खंड|भाग|பகுதி|பிரிவு) )?(\d+\.\d+)(?:: (.+))?$/iu.exec(
+    normalize(reference)
+  );
+  if (!citation) return missing;
+  const [, id, name] = citation;
 
-  const trimmed = reference.trim();
-  if (!trimmed) {
-    return { textbookReference: null, isAvailableInText };
-  }
+  const headings = [...chapterText.matchAll(/^Section (\d+\.\d+) ([^:\r\n]+):/gim)];
+  const matching = headings.filter((heading) => heading[1] === id);
+  if (matching.length !== 1) return missing;
+  const heading = matching[0];
+  const title = normalize(heading[2]);
+  if (name && name.toLowerCase() !== title.toLowerCase()) return missing;
+  const next = headings[headings.indexOf(heading) + 1];
+  const body = chapterText.slice(heading.index + heading[0].length, next?.index);
+  if (!body.trim() || (options && !containsEvidence(body, options.evidence))) return missing;
 
-  const normalizedChapter = chapterText.toLowerCase();
+  const label =
+    options?.language === 'hi'
+      ? 'अनुभाग ' + id
+      : options?.language === 'ta'
+        ? 'பகுதி ' + id
+        : 'Section ' + id + ': ' + title;
+  return { textbookReference: label, isAvailableInText: true };
+}
 
-  // Check explicit Section X.Y citations
-  const sectionMatch = trimmed.match(/section\s+(\d+(?:\.\d+)?)/i);
-  if (sectionMatch) {
-    const sectionToken = `section ${sectionMatch[1].toLowerCase()}`;
-    if (!normalizedChapter.includes(sectionToken)) {
-      return { textbookReference: null, isAvailableInText };
-    }
-    return { textbookReference: trimmed, isAvailableInText };
-  }
-
-  // Check explicit Page N citations
-  const pageMatch = trimmed.match(/page\s+(\d+)/i);
-  if (pageMatch) {
-    const pageToken = `page ${pageMatch[1].toLowerCase()}`;
-    if (!normalizedChapter.includes(pageToken)) {
-      return { textbookReference: null, isAvailableInText };
-    }
-    return { textbookReference: trimmed, isAvailableInText };
-  }
-
-  // Otherwise verify meaningful keyword overlap with chapter text
-  const words = trimmed
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 4);
-
-  if (words.length === 0) {
-    return { textbookReference: null, isAvailableInText };
-  }
-
-  const hasOverlap = words.some((w) => normalizedChapter.includes(w));
-  return {
-    textbookReference: hasOverlap ? trimmed : null,
-    isAvailableInText,
-  };
+export function containsInlineCitation(lines: string[]): boolean {
+  const locator =
+    /(?:\b(?:pages?|pp?\.?|sections?|para(?:graph)?s?)|पृष्ठ|पेज|अनुभाग|खंड|पैराग्राफ|பக்கம்|பகுதி|பத்தி|பிரிவு)\s*(?:no\.?|number|संख्या|எண்)?\s*[:.#-]?\s*\p{N}/iu;
+  return lines.some((line) => locator.test(line));
 }

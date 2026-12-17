@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { env, type AppConfig } from './config/env.js';
 import { initFirebase } from './config/firebase.js';
 import { createAuthMiddleware } from './middleware/auth.js';
-import { errorHandler } from './middleware/errorHandler.js';
+import { requestLimit, sessionLimit, aiGuard } from './middleware/limits.js';
+import { errorHandler, sendError } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createDoubtsRouter } from './routes/doubts.js';
 import { createHealthRouter } from './routes/health.js';
@@ -20,10 +21,7 @@ export interface AppOverrides {
   geminiService?: GeminiService;
 }
 
-export function createApp(
-  config: AppConfig = env,
-  overrides: AppOverrides = {}
-): Express {
+export function createApp(config: AppConfig = env, overrides: AppOverrides = {}): Express {
   const app = express();
   const firebase = initFirebase(config);
   const demoStore = createDemoStore();
@@ -41,22 +39,31 @@ export function createApp(
       credentials: true,
     })
   );
-  app.use(express.json({ limit: '2mb' }));
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use(requestLimit());
+  app.post('/api/auth/demo', sessionLimit());
+  app.use(express.json({ limit: '32kb' }));
+  const requireAi = aiGuard(requireAuth);
 
   app.use('/api/health', createHealthRouter(config));
   app.use('/api/auth', createAuthRouter({ config, firestoreService, requireAuth }));
   app.use(
     '/api/doubts',
-    createDoubtsRouter({ requireAuth, geminiService, firestoreService })
+    createDoubtsRouter({ requireAuth, requireAi, geminiService, firestoreService })
   );
-  app.use('/api/speech', createSpeechRouter({ requireAuth, geminiService }));
-  app.use('/api/tts', createTtsRouter({ requireAuth, geminiService }));
+  app.use('/api/speech', createSpeechRouter({ requireAuth: requireAi, geminiService }));
+  app.use('/api/tts', createTtsRouter({ requireAuth: requireAi, geminiService }));
   app.use(
     '/api/quizzes',
-    createQuizzesRouter({ requireAuth, geminiService, firestoreService })
+    createQuizzesRouter({ requireAuth, requireAi, geminiService, firestoreService })
   );
   app.use('/api/teacher', createTeacherRouter({ requireAuth, firestoreService }));
 
+  app.use((_req, res) => sendError(res, 404, 'Route not found'));
   app.use(errorHandler);
 
   return app;
@@ -65,7 +72,9 @@ export function createApp(
 const isEntrypoint = process.argv[1] === fileURLToPath(import.meta.url);
 if (isEntrypoint) {
   const app = createApp();
-  app.listen(env.port, () => {
+  const server = app.listen(env.port, () => {
     console.log(`VaaniPath backend listening on http://localhost:${env.port}`);
   });
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
 }

@@ -1,21 +1,33 @@
 import { z } from 'zod';
+import type { GenerateContentResponse } from '@google/genai';
+import { speechPart } from '../prompts/textToSpeech.js';
+import { pcmToWav } from './pcmToWav.js';
+export { pcmToWav } from './pcmToWav.js';
 import type { AppConfig } from '../config/env.js';
 import { createGeminiClient } from '../config/gemini.js';
 import {
   buildDoubtSolverPrompt,
   DOUBT_RESPONSE_SCHEMA,
+  READ_PHOTO_PROMPT,
 } from '../prompts/doubtSolver.js';
 import { buildQuizPrompt, QUIZ_RESPONSE_SCHEMA } from '../prompts/quizGenerator.js';
-import { buildSpeechToTextPrompt } from '../prompts/speechToText.js';
+import { buildSpeechToTextPrompt, buildTransliterationPrompt } from '../prompts/speechToText.js';
 import type { DoubtAnswer, LanguageCode, QuizQuestionFull } from '../types/api.js';
-import { validateTextbookReference } from './referenceValidator.js';
+import {
+  containsEvidence,
+  containsInlineCitation,
+  unavailableAnswer,
+  validateTextbookReference,
+} from './referenceValidator.js';
 
 const DoubtAnswerSchema = z.object({
-  directAnswer: z.string().min(1),
+  directAnswer: z.string().trim().min(1),
   stepByStepExplanation: z.array(z.string()),
   importantConcepts: z.array(z.string()),
   textbookReference: z.string().nullable(),
   isAvailableInText: z.boolean(),
+  chapterEvidence: z.string().nullish(),
+  imageEvidence: z.string().nullish(),
 });
 
 const QuizSchema = z.object({
@@ -27,6 +39,7 @@ const QuizSchema = z.object({
         options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
         correctIndex: z.number().int().min(0).max(3),
         explanation: z.string().min(1),
+        chapterEvidence: z.string().min(1),
       })
     )
     .length(3),
@@ -66,52 +79,97 @@ export interface GeminiService {
   }): Promise<QuizQuestionFull[]>;
 }
 
-/**
- * Wraps raw signed 16-bit little-endian PCM audio in a standard 44-byte RIFF/WAV header
- * so browsers can play Gemini TTS output natively in <audio> elements.
- */
-export function pcmToWav(
-  pcmBuffer: Buffer,
-  sampleRate = 24000,
-  channels = 1,
-  bitDepth = 16
-): Buffer {
-  const header = Buffer.alloc(44);
-  const byteRate = (sampleRate * channels * bitDepth) / 8;
-  const blockAlign = (channels * bitDepth) / 8;
-
-  header.write('RIFF', 0, 'ascii');
-  header.writeUInt32LE(36 + pcmBuffer.length, 4);
-  header.write('WAVE', 8, 'ascii');
-  header.write('fmt ', 12, 'ascii');
-  header.writeUInt32LE(16, 16); // PCM chunk size
-  header.writeUInt16LE(1, 20); // AudioFormat = 1 (PCM)
-  header.writeUInt16LE(channels, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(byteRate, 28);
-  header.writeUInt16LE(blockAlign, 32);
-  header.writeUInt16LE(bitDepth, 34);
-  header.write('data', 36, 'ascii');
-  header.writeUInt32LE(pcmBuffer.length, 40);
-
-  return Buffer.concat([header, pcmBuffer]);
+function completeText(response: GenerateContentResponse) {
+  if (response.candidates?.[0]?.finishReason !== 'STOP') {
+    throw new Error('Incomplete provider response');
+  }
+  return response.text;
 }
 
-function normalizeTextForTts(text: string, language: LanguageCode): string {
-  const cleaned = text.replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim();
-  if (language === 'hinglish') {
-    return cleaned;
-  }
-  return cleaned;
+function validPcmFormat(rate: number, channels: number) {
+  return (
+    Number.isInteger(rate) && rate >= 8000 && rate <= 96000 && (channels === 1 || channels === 2)
+  );
 }
 
-function sanitizeTranscript(raw: string, language: LanguageCode): string {
-  const trimmed = raw.replace(/^["'`]+|["'`]+$/g, '').trim();
-  if (language === 'hinglish') {
-    // Strip any accidental Devanagari characters if model slipped
-    return trimmed.replace(/[\u0900-\u097F]+/g, '').replace(/\s+/g, ' ').trim();
+// Accept PCM16 WAV with ancillary chunks, but never trust a MIME label alone.
+function isPcmWav(wav: Buffer): boolean {
+  if (
+    wav.length < 44 ||
+    wav.toString('latin1', 0, 4) !== 'RIFF' ||
+    wav.readUInt32LE(4) !== wav.length - 8 ||
+    wav.toString('latin1', 8, 12) !== 'WAVE'
+  )
+    return false;
+
+  let frameSize = 0;
+  for (let offset = 12; offset + 8 <= wav.length; ) {
+    const id = wav.toString('latin1', offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (start + size > wav.length) return false;
+    if (id === 'fmt ') {
+      if (size < 16 || wav.readUInt16LE(start) !== 1 || wav.readUInt16LE(start + 14) !== 16)
+        return false;
+      const channels = wav.readUInt16LE(start + 2);
+      const rate = wav.readUInt32LE(start + 4);
+      frameSize = channels * 2;
+      if (
+        !validPcmFormat(rate, channels) ||
+        wav.readUInt16LE(start + 12) !== frameSize ||
+        wav.readUInt32LE(start + 8) !== frameSize * rate
+      )
+        return false;
+    }
+    if (id === 'data') return frameSize > 0 && size > 0 && size % frameSize === 0;
+    offset = start + size + (size % 2);
   }
-  return trimmed;
+  return false;
+}
+
+function playableAudio(data: string, mimeType: string): Buffer {
+  const bytes = Buffer.from(data, 'base64');
+  if (!bytes.length || bytes.toString('base64') !== data) throw new Error('Invalid audio encoding');
+  const [mime, ...params] = mimeType
+    .toLowerCase()
+    .split(';')
+    .map((value) => value.trim());
+  if (mime === 'audio/wav' && isPcmWav(bytes)) return bytes;
+  if (mime === 'audio/l16' || mime === 'audio/pcm') {
+    const metadata = new Map<string, string>();
+    for (const param of params) {
+      const match = /^(rate|channels|codec|bits)\s*=\s*([a-z0-9]+)$/.exec(param);
+      if (!match || metadata.has(match[1])) throw new Error('Malformed PCM parameter');
+      const [, key, value] = match;
+      if (key === 'codec' ? value !== 'pcm' : !/^\d+$/.test(value)) {
+        throw new Error('Unsupported PCM parameter');
+      }
+      metadata.set(key, value);
+    }
+    if ((metadata.get('bits') ?? '16') !== '16') throw new Error('Unsupported PCM sample size');
+    const rate = Number(metadata.get('rate') ?? 24000);
+    const channels = Number(metadata.get('channels') ?? 1);
+    if (validPcmFormat(rate, channels) && bytes.length % (channels * 2) === 0) {
+      return pcmToWav(bytes, rate, channels);
+    }
+  }
+  throw new Error('Unsupported speech audio');
+}
+
+function hasExpectedScript(text: string, language: LanguageCode): boolean {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  if (!letters.length) return false;
+  const local =
+    language === 'hi'
+      ? /\p{Script=Devanagari}/u
+      : language === 'ta'
+        ? /\p{Script=Tamil}/u
+        : /\p{Script=Latin}/u;
+  // Allow English scientific terms alongside Hindi and Tamil.
+  return (
+    letters.some((letter) => local.test(letter)) &&
+    letters.every((letter) => local.test(letter) || /\p{Script=Latin}/u.test(letter))
+  );
 }
 
 export function createGeminiService(config: AppConfig): GeminiService {
@@ -130,28 +188,26 @@ export function createGeminiService(config: AppConfig): GeminiService {
         chapterText: input.chapterText,
       });
 
-      const contents: Array<string | { inlineData: { data: string; mimeType: string } }> = [
-        prompt,
-      ];
-      if (input.imageBuffer && input.imageMimeType) {
-        contents.push({
-          inlineData: {
-            data: input.imageBuffer.toString('base64'),
-            mimeType: input.imageMimeType,
-          },
-        });
-      }
-
+      const photo =
+        input.imageBuffer && input.imageMimeType
+          ? {
+              inlineData: {
+                data: input.imageBuffer.toString('base64'),
+                mimeType: input.imageMimeType,
+              },
+            }
+          : null;
+      if (input.imageBuffer && !photo) return unavailableAnswer(input.language);
       const response = await ai.models.generateContent({
         model: config.geminiModel,
-        contents,
+        contents: photo ? [prompt, photo] : [prompt],
         config: {
           responseMimeType: 'application/json',
           responseSchema: DOUBT_RESPONSE_SCHEMA,
         },
       });
 
-      const rawText = response.text;
+      const rawText = completeText(response);
       if (!rawText) {
         throw new Error('Empty response from Gemini');
       }
@@ -162,17 +218,40 @@ export function createGeminiService(config: AppConfig): GeminiService {
         throw new Error('Malformed structured response from Gemini');
       }
 
-      const refCheck = validateTextbookReference(
-        validated.data.textbookReference,
+      const { chapterEvidence, imageEvidence, ...answer } = validated.data;
+      const reference = validateTextbookReference(
+        answer.textbookReference,
         input.chapterText,
-        validated.data.isAvailableInText
+        answer.isAvailableInText,
+        { language: input.language, evidence: chapterEvidence ?? null }
       );
+      if (
+        !reference.isAvailableInText ||
+        containsInlineCitation([
+          answer.directAnswer,
+          ...answer.stepByStepExplanation,
+          ...answer.importantConcepts,
+        ]) ||
+        !hasExpectedScript(answer.directAnswer, input.language) ||
+        !answer.stepByStepExplanation.length ||
+        !answer.stepByStepExplanation.every((line) => hasExpectedScript(line, input.language)) ||
+        !answer.importantConcepts.length ||
+        !answer.importantConcepts.every((line) => line.trim())
+      ) {
+        return unavailableAnswer(input.language);
+      }
 
-      return {
-        ...validated.data,
-        textbookReference: refCheck.textbookReference,
-        isAvailableInText: refCheck.isAvailableInText,
-      };
+      if (photo) {
+        if (!imageEvidence) return unavailableAnswer(input.language);
+        // Do not give the transcription pass the suggested quote, question or chapter.
+        const reading = await ai.models.generateContent({
+          model: config.geminiModel,
+          contents: [READ_PHOTO_PROMPT, photo],
+        });
+        if (!containsEvidence(completeText(reading) ?? '', imageEvidence))
+          return unavailableAnswer(input.language);
+      }
+      return { ...answer, ...reference };
     },
 
     async transcribeAudio(input) {
@@ -194,8 +273,29 @@ export function createGeminiService(config: AppConfig): GeminiService {
         ],
       });
 
-      const transcript = sanitizeTranscript(response.text ?? '', input.language);
-      if (!transcript || transcript.length > 2000) {
+      let transcript = completeText(response)?.trim() ?? '';
+      if (!transcript || transcript.length > 1000) throw new Error('Invalid transcript length');
+
+      const hindiWord = /\p{Script=Devanagari}+/gu;
+      const words = input.language === 'hinglish' && transcript.match(hindiWord);
+      if (words) {
+        const repaired = await ai.models.generateContent({
+          model: config.geminiModel,
+          contents: buildTransliterationPrompt(words),
+          config: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: { type: 'array', items: { type: 'string' } },
+          },
+        });
+        const roman = z
+          .array(z.string().regex(/^[a-z]+$/i))
+          .length(words.length)
+          .parse(JSON.parse(completeText(repaired) ?? ''));
+        let index = 0;
+        transcript = transcript.replace(hindiWord, () => roman[index++]);
+      }
+
+      if (transcript.length > 1000 || !hasExpectedScript(transcript, input.language)) {
         throw new Error('Could not transcribe audio');
       }
 
@@ -203,20 +303,11 @@ export function createGeminiService(config: AppConfig): GeminiService {
     },
 
     async synthesizeSpeech({ text, language }) {
-      if (!ai) {
-        return {
-          audioBase64: null,
-          mimeType: null,
-          fallbackRecommended: true,
-          reason: 'TTS service unavailable; using browser TTS fallback.',
-        };
-      }
-
       try {
-        const cleanText = normalizeTextForTts(text, language);
+        if (!ai) throw new Error('TTS unavailable');
         const response = await ai.models.generateContent({
           model: config.geminiTtsModel,
-          contents: [cleanText],
+          contents: [speechPart(text, language)],
           config: {
             responseModalities: ['AUDIO'],
             speechConfig: {
@@ -229,30 +320,13 @@ export function createGeminiService(config: AppConfig): GeminiService {
           },
         });
 
-        const part = response.candidates?.[0]?.content?.parts?.[0];
-        const inlineData = part && 'inlineData' in part ? part.inlineData : undefined;
-        if (!inlineData?.data) {
-          return {
-            audioBase64: null,
-            mimeType: null,
-            fallbackRecommended: true,
-            reason: 'Gemini TTS returned no audio; using browser TTS fallback.',
-          };
-        }
-
-        const rawMime = (inlineData.mimeType ?? 'audio/l16').toLowerCase();
-        if (rawMime.includes('pcm') || rawMime.includes('l16')) {
-          const wavBuffer = pcmToWav(Buffer.from(inlineData.data, 'base64'));
-          return {
-            audioBase64: wavBuffer.toString('base64'),
-            mimeType: 'audio/wav',
-            fallbackRecommended: false,
-          };
-        }
-
+        const candidate = response.candidates?.[0];
+        if (candidate?.finishReason !== 'STOP') throw new Error('Incomplete speech');
+        const audio = candidate.content?.parts?.find((part) => part.inlineData)?.inlineData;
+        if (!audio?.data || !audio.mimeType) throw new Error('Empty speech audio');
         return {
-          audioBase64: inlineData.data,
-          mimeType: inlineData.mimeType ?? 'audio/wav',
+          audioBase64: playableAudio(audio.data, audio.mimeType).toString('base64'),
+          mimeType: 'audio/wav',
           fallbackRecommended: false,
         };
       } catch {
@@ -280,7 +354,7 @@ export function createGeminiService(config: AppConfig): GeminiService {
         },
       });
 
-      const rawText = response.text;
+      const rawText = completeText(response);
       if (!rawText) {
         throw new Error('Empty quiz response from Gemini');
       }
@@ -291,7 +365,21 @@ export function createGeminiService(config: AppConfig): GeminiService {
         throw new Error('Malformed quiz JSON from Gemini');
       }
 
-      return validated.data.questions;
+      const answerMarker =
+        /[✓✔✅]|\((?:correct|सही|சரி)\)|(?:correct answer|answer|सही उत्तर|सही जवाब|sahi jawab|சரியான விடை)\s*[:=]/iu;
+      return validated.data.questions.map(({ chapterEvidence, ...item }) => {
+        const visible = [item.question, ...item.options];
+        if (
+          !containsEvidence(input.chapterText, chapterEvidence) ||
+          !hasExpectedScript(item.question, input.language) ||
+          !hasExpectedScript(item.explanation, input.language) ||
+          containsInlineCitation([...visible, item.explanation]) ||
+          visible.some((line) => answerMarker.test(line))
+        ) {
+          throw new Error('Invalid quiz content');
+        }
+        return item;
+      });
     },
   };
 }

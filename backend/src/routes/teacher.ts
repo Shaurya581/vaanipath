@@ -8,10 +8,7 @@ interface TeacherRouterDeps {
   firestoreService: FirestoreService;
 }
 
-export function createTeacherRouter({
-  requireAuth,
-  firestoreService,
-}: TeacherRouterDeps): Router {
+export function createTeacherRouter({ requireAuth, firestoreService }: TeacherRouterDeps): Router {
   const router = Router();
 
   router.get(
@@ -19,7 +16,10 @@ export function createTeacherRouter({
     requireAuth,
     requireTeacher,
     asyncHandler(async (req: AuthenticatedRequest, res) => {
-      const analytics = await firestoreService.getTeacherAnalytics(Boolean(req.user!.isDemo));
+      const analytics = await firestoreService.getTeacherAnalytics(
+        Boolean(req.user!.isDemo),
+        req.classroomId
+      );
       res.status(200).json(analytics);
     })
   );

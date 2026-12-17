@@ -14,6 +14,7 @@ function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
     if (value && typeof value === 'object' && !Array.isArray(value)) {
       return flattenKeys(value as Record<string, unknown>, path);
     }
+    expect(value, path).toEqual(expect.stringMatching(/\S/));
     return [path];
   });
 }

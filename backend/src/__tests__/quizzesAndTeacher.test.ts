@@ -1,3 +1,4 @@
+import { bearer } from './sessionHelper.js';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env.js';
@@ -10,10 +11,10 @@ function makeThreeQuestions(language: LanguageCode): QuizQuestionFull[] {
     language === 'hi'
       ? 'प्रश्न'
       : language === 'ta'
-      ? 'கேள்வி'
-      : language === 'hinglish'
-      ? 'Sawal'
-      : 'Question';
+        ? 'கேள்வி'
+        : language === 'hinglish'
+          ? 'Sawal'
+          : 'Question';
   return [
     {
       id: 'q1',
@@ -58,7 +59,7 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
 
       const res = await request(app)
         .post('/api/quizzes/generate')
-        .set('Authorization', 'Bearer demo:student:s1')
+        .set('Authorization', await bearer(app, 'student'))
         .send({ chapterId: 'class7-science-ch1', language });
 
       expect(res.status).toBe(200);
@@ -81,7 +82,7 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
 
     const res = await request(app)
       .post('/api/quizzes/generate')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .send({ chapterId: 'class7-science-ch1', language: 'en' });
 
     expect(res.status).toBe(200);
@@ -92,16 +93,17 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
   it('evaluates answers server-side, returns score + explanations, and prevents re-submission', async () => {
     const app = createApp(config, { geminiService: createMockGemini() });
 
+    const owner = await bearer(app);
     const genRes = await request(app)
       .post('/api/quizzes/generate')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', owner)
       .send({ chapterId: 'class7-science-ch1', language: 'en' });
 
     const quizId = genRes.body.quizId as string;
 
     const submitRes = await request(app)
       .post(`/api/quizzes/${quizId}/submit`)
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', owner)
       .send({ answers: [0, 1, 0] }); // 2 correct, 1 wrong
 
     expect(submitRes.status).toBe(200);
@@ -116,7 +118,7 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
     // Prevent re-submission / score tampering
     const resubmitRes = await request(app)
       .post(`/api/quizzes/${quizId}/submit`)
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', owner)
       .send({ answers: [0, 1, 2] });
     expect(resubmitRes.status).toBe(409);
   });
@@ -126,14 +128,14 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
 
     const genRes = await request(app)
       .post('/api/quizzes/generate')
-      .set('Authorization', 'Bearer demo:student:s-owner')
+      .set('Authorization', await bearer(app, 'student'))
       .send({ chapterId: 'class7-science-ch1', language: 'en' });
 
     const quizId = genRes.body.quizId as string;
 
     const otherRes = await request(app)
       .post(`/api/quizzes/${quizId}/submit`)
-      .set('Authorization', 'Bearer demo:student:s-attacker')
+      .set('Authorization', await bearer(app, 'student'))
       .send({ answers: [0, 1, 2] });
 
     expect(otherRes.status).toBe(403);
@@ -142,16 +144,17 @@ describe('POST /api/quizzes/generate & POST /api/quizzes/:quizId/submit', () => 
   it('rejects invalid answer indices or lengths with 400', async () => {
     const app = createApp(config, { geminiService: createMockGemini() });
 
+    const owner = await bearer(app);
     const genRes = await request(app)
       .post('/api/quizzes/generate')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', owner)
       .send({ chapterId: 'class7-science-ch1', language: 'en' });
 
     const quizId = genRes.body.quizId as string;
 
     const badRes = await request(app)
       .post(`/api/quizzes/${quizId}/submit`)
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', owner)
       .send({ answers: [0, 5, 1] });
 
     expect(badRes.status).toBe(400);
@@ -169,7 +172,7 @@ describe('GET /api/teacher/analytics', () => {
 
     const studentRes = await request(app)
       .get('/api/teacher/analytics')
-      .set('Authorization', 'Bearer demo:student:s1');
+      .set('Authorization', await bearer(app, 'student'));
     expect(studentRes.status).toBe(403);
   });
 
@@ -178,7 +181,7 @@ describe('GET /api/teacher/analytics', () => {
 
     const teacherRes = await request(app)
       .get('/api/teacher/analytics')
-      .set('Authorization', 'Bearer demo:teacher:t1');
+      .set('Authorization', await bearer(app, 'teacher'));
 
     expect(teacherRes.status).toBe(200);
     expect(teacherRes.body.totalQuestions).toBeGreaterThan(0);
@@ -193,4 +196,79 @@ describe('GET /api/teacher/analytics', () => {
       expect(q).not.toHaveProperty('email');
     }
   });
+});
+
+it('commits only one of two simultaneous submissions', async () => {
+  const { createQuizzesRouter } = await import('../routes/quizzes.js');
+  const { createDemoStore } = await import('../services/demoStore.js');
+  const { createFirestoreService } = await import('../services/firestoreService.js');
+  const service = createFirestoreService(null, createDemoStore());
+  const { user } = service.sessions.issue('student', 'en');
+  await service.saveQuiz(
+    {
+      quizId: 'quiz_one',
+      userId: user.userId,
+      questions: makeThreeQuestions('en'),
+      chapterId: 'class7-science-ch1',
+      language: 'en',
+      score: null,
+      createdAt: new Date().toISOString(),
+    },
+    true
+  );
+  const router = createQuizzesRouter({
+    firestoreService: service,
+    geminiService: createMockGemini(),
+    requireAi: (_req, _res, next) => next(),
+    requireAuth: (_req, _res, next) => next(),
+  });
+  // Dispatch both handlers in the same turn, without serializing through TCP.
+  const submit = (answers: number[]) =>
+    new Promise<number>((resolve, reject) => {
+      const req = { method: 'POST', url: '/quiz_one/submit', user, body: { answers } };
+      const res = {
+        statusCode: 200,
+        status(code: number) {
+          this.statusCode = code;
+          return this;
+        },
+        json() {
+          resolve(this.statusCode);
+        },
+      };
+      router(req as never, res as never, reject);
+    });
+  const status = await Promise.all([submit([0, 1, 2]), submit([3, 3, 3])]);
+  expect(status.sort()).toEqual([200, 409]);
+  expect((await service.getQuiz('quiz_one', true))?.score).toBe(3);
+});
+
+it.each(['identical questions', 'repeated choices', 'blank explanation'])(
+  'rejects %s from the provider',
+  async (fault) => {
+    const items = makeThreeQuestions('en');
+    if (fault === 'identical questions') items[1].question = items[0].question.toUpperCase();
+    if (fault === 'repeated choices') items[0].options[1] = ' chlorophyll ';
+    if (fault === 'blank explanation') items[0].explanation = ' ';
+    const app = createApp(loadEnv({ NODE_ENV: 'test' }), {
+      geminiService: createMockGemini(items),
+    });
+    await request(app)
+      .post('/api/quizzes/generate')
+      .set('Authorization', await bearer(app))
+      .send({ language: 'en' })
+      .expect(502);
+  }
+);
+
+it('never passes provider-generated identifiers to students', async () => {
+  const items = makeThreeQuestions('en');
+  items[0].id = 'correct-answer-0';
+  const app = createApp(loadEnv({ NODE_ENV: 'test' }), { geminiService: createMockGemini(items) });
+  const res = await request(app)
+    .post('/api/quizzes/generate')
+    .set('Authorization', await bearer(app))
+    .send({ language: 'en' })
+    .expect(200);
+  expect(res.body.questions.map((q: QuizQuestionFull) => q.id)).toEqual(['q_1', 'q_2', 'q_3']);
 });

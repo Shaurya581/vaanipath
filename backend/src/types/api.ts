@@ -29,6 +29,7 @@ export interface DoubtAnswer {
 }
 
 export interface QuestionRecord {
+  classroomId?: string;
   questionId: string;
   userId: string;
   chapterId: string;
@@ -51,6 +52,7 @@ export interface QuizQuestionFull extends QuizQuestionPublic {
 }
 
 export interface QuizRecord {
+  classroomId?: string;
   quizId: string;
   chapterId: string;
   userId: string;

@@ -12,8 +12,8 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
       aria-label={t('nav.languageLabel')}
     >
       {!compact && (
-        <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-600 mr-1">
-          <Languages className="h-4 w-4 text-[#0D9488]" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide mr-1">
+          <Languages className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">{t('nav.languageLabel')}</span>
         </span>
       )}
@@ -23,12 +23,13 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
           <button
             key={lang.code}
             type="button"
+            lang={lang.htmlLang}
             aria-pressed={active}
             onClick={() => setLanguage(lang.code)}
-            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+            className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
               active
-                ? 'bg-[#FACC15] text-[#0F2A4A] border border-[#EAB308]'
-                : 'bg-white text-[#0F2A4A] border border-slate-200 hover:bg-slate-100'
+                ? 'bg-soft-yellow text-navy border border-soft-yellow-dark'
+                : 'bg-white text-navy border border-slate-200 hover:bg-slate-100'
             }`}
           >
             {lang.label}

@@ -15,7 +15,7 @@ describe('Auth routes, role permissions & Demo Mode', () => {
       .send({ role: 'student', preferredLanguage: 'hi' });
 
     expect(res.status).toBe(200);
-    expect(res.body.token).toMatch(/^demo:student:/);
+    expect(res.body.token).toMatch(/^demo:[\w-]{43}$/);
     expect(res.body.user).toMatchObject({
       role: 'student',
       preferredLanguage: 'hi',
@@ -63,9 +63,7 @@ describe('Auth routes, role permissions & Demo Mode', () => {
     expect(patchRes.body.user.preferredLanguage).toBe('ta');
     expect(patchRes.body.user.name).toBe('Aarav');
 
-    const meRes = await request(app)
-      .get('/api/auth/me')
-      .set('Authorization', `Bearer ${token}`);
+    const meRes = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token}`);
 
     expect(meRes.status).toBe(200);
     expect(meRes.body.user.preferredLanguage).toBe('ta');
@@ -85,17 +83,17 @@ describe('Auth routes, role permissions & Demo Mode', () => {
 
     const studentRes = await request(testApp)
       .get('/teacher-only')
-      .set('Authorization', 'Bearer demo:student:s1');
+      .set('Authorization', 'Bearer ' + firestoreService.sessions.issue('student', 'en').token);
     expect(studentRes.status).toBe(403);
 
     const teacherRes = await request(testApp)
       .get('/teacher-only')
-      .set('Authorization', 'Bearer demo:teacher:t1');
+      .set('Authorization', 'Bearer ' + firestoreService.sessions.issue('teacher', 'en').token);
     expect(teacherRes.status).toBe(200);
   });
 });
 
-describe('FirestoreService (demoStore fallback persistence)', () => {
+describe('FirestoreService (explicit demoStore persistence)', () => {
   it('loads seeded NCERT Class 7 Science Chapter 1 and persists questions & quizzes', async () => {
     const store = createDemoStore();
     const service = createFirestoreService(null, store);
@@ -104,29 +102,33 @@ describe('FirestoreService (demoStore fallback persistence)', () => {
     expect(chapter).not.toBeNull();
     expect(chapter?.chapterName).toContain('Nutrition in Plants');
 
-    const savedQ = await service.saveQuestion({
-      questionId: 'q-test-1',
-      userId: 'u-1',
-      chapterId: 'class7-science-ch1',
-      questionText: 'Photosynthesis kya hota hai?',
-      language: 'hinglish',
-      textbookReference: 'Section 1.2',
-      aiResponse: {
-        directAnswer: 'Plants apna khana khud banate hain.',
-        stepByStepExplanation: ['Step 1'],
-        importantConcepts: ['Photosynthesis', 'Chlorophyll'],
+    const { user } = service.sessions.issue('student', 'hinglish');
+    const savedQ = await service.saveQuestion(
+      {
+        questionId: 'q-test-1',
+        userId: user.userId,
+        chapterId: 'class7-science-ch1',
+        questionText: 'Photosynthesis kya hota hai?',
+        language: 'hinglish',
         textbookReference: 'Section 1.2',
-        isAvailableInText: true,
+        aiResponse: {
+          directAnswer: 'Plants apna khana khud banate hain.',
+          stepByStepExplanation: ['Step 1'],
+          importantConcepts: ['Photosynthesis', 'Chlorophyll'],
+          textbookReference: 'Section 1.2',
+          isAvailableInText: true,
+        },
+        createdAt: new Date().toISOString(),
       },
-      createdAt: new Date().toISOString(),
-    });
+      true
+    );
     expect(savedQ.questionId).toBe('q-test-1');
 
-    const history = await service.getUserQuestions('u-1', 10);
+    const history = await service.getUserQuestions(user.userId, 10, true);
     expect(history.some((q) => q.questionId === 'q-test-1')).toBe(true);
 
-    const analytics = await service.getTeacherAnalytics();
+    const analytics = await service.getTeacherAnalytics(true);
     expect(analytics.totalQuestions).toBeGreaterThanOrEqual(1);
-    expect(analytics.recentQuestions.some((q) => q.questionId === 'q-test-1')).toBe(true);
+    expect(analytics.recentQuestions.some((q) => q.questionId === 'q-test-1')).toBe(false);
   });
 });

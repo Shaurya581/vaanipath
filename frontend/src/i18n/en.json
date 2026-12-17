@@ -8,7 +8,9 @@
     "teacher": "Teacher View",
     "login": "Sign In",
     "logout": "Sign Out",
-    "languageLabel": "Language"
+    "languageLabel": "Language",
+    "main": "Main navigation",
+    "toggle": "Toggle navigation menu"
   },
   "landing": {
     "badge": "NCERT Class 7 Science • Chapter 1",
@@ -35,7 +37,11 @@
     "demoDivider": "Or try instantly",
     "demoStudent": "Demo Student (Class 7)",
     "demoTeacher": "Demo Teacher",
-    "firebaseUnavailable": "Firebase client is not configured. Use Demo Student or Demo Teacher mode below."
+    "firebaseUnavailable": "Firebase client is not configured. Use Demo Student or Demo Teacher mode below.",
+    "signInOnly": "Sign in to keep learning.",
+    "unavailable": "Sign-in is unavailable right now. Please try again later.",
+    "signInFailed": "Sign-in failed. Check your details and try again.",
+    "invalidFields": "Enter a valid email address and password."
   },
   "dashboard": {
     "welcome": "Welcome back",
@@ -108,5 +114,20 @@
     "loading": "Loading...",
     "errorGeneric": "Something went wrong. Please try again.",
     "retry": "Retry"
+  },
+  "errors": {
+    "INVALID_REQUEST": "Check your details and try again.",
+    "UNAUTHORIZED": "Please sign in again.",
+    "FORBIDDEN": "You do not have access to this feature.",
+    "NOT_FOUND": "We could not find this item.",
+    "CONFLICT": "Refresh the page to see the latest changes.",
+    "PAYLOAD_TOO_LARGE": "Choose a smaller file.",
+    "RATE_LIMITED": "Too many attempts. Wait a moment and try again.",
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "UPSTREAM_ERROR": "The service did not respond correctly. Try again later.",
+    "UNAVAILABLE": "Service unavailable. Please try again later.",
+    "TIMEOUT": "This took too long. Please try again.",
+    "NETWORK": "Check your internet connection and try again.",
+    "INVALID_RESPONSE": "We could not read the response. Please try again."
   }
 }

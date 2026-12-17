@@ -1,10 +1,9 @@
+import { buildAnalytics, missedConcepts } from './analytics.js';
+import { evaluateQuiz, type Submission } from './quizScoring.js';
+import { createDemoSessions } from './demoSessions.js';
 import type { Firestore } from 'firebase-admin/firestore';
 import type {
-  AnonymisedQuestion,
   ChapterRecord,
-  ChapterStat,
-  ConceptStat,
-  DoubtCluster,
   QuestionRecord,
   QuizRecord,
   TeacherAnalytics,
@@ -13,6 +12,7 @@ import type {
 import type { DemoStore } from './demoStore.js';
 
 export interface FirestoreService {
+  sessions: ReturnType<typeof createDemoSessions>;
   getUser(userId: string, isDemo?: boolean): Promise<UserProfile | null>;
   upsertUser(profile: UserProfile): Promise<UserProfile>;
   updateUser(
@@ -20,100 +20,44 @@ export interface FirestoreService {
     updates: Partial<Pick<UserProfile, 'preferredLanguage' | 'name' | 'class'>>,
     isDemo?: boolean
   ): Promise<UserProfile | null>;
-  getChapter(chapterId: string): Promise<ChapterRecord | null>;
+  getChapter(chapterId: string, isDemo?: boolean): Promise<ChapterRecord | null>;
   saveQuestion(question: QuestionRecord, isDemo?: boolean): Promise<QuestionRecord>;
   getQuestionById(questionId: string, isDemo?: boolean): Promise<QuestionRecord | null>;
-  getUserQuestions(
-    userId: string,
-    limit?: number,
-    isDemo?: boolean
-  ): Promise<QuestionRecord[]>;
+  getUserQuestions(userId: string, limit?: number, isDemo?: boolean): Promise<QuestionRecord[]>;
   saveQuiz(quiz: QuizRecord, isDemo?: boolean): Promise<QuizRecord>;
   getQuiz(quizId: string, isDemo?: boolean): Promise<QuizRecord | null>;
-  updateQuizScore(quizId: string, score: number, isDemo?: boolean): Promise<void>;
-  getTeacherAnalytics(isDemo?: boolean): Promise<TeacherAnalytics>;
-}
-
-function buildAnalytics(
-  questions: QuestionRecord[],
-  chapters: Map<string, ChapterRecord>
-): TeacherAnalytics {
-  const sorted = [...questions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  const conceptCounts = new Map<string, number>();
-  const chapterCounts = new Map<string, number>();
-  const topicClusters = new Map<string, DoubtCluster>();
-
-  for (const q of sorted) {
-    chapterCounts.set(q.chapterId, (chapterCounts.get(q.chapterId) ?? 0) + 1);
-
-    for (const concept of q.aiResponse.importantConcepts) {
-      conceptCounts.set(concept, (conceptCounts.get(concept) ?? 0) + 1);
-    }
-
-    const primaryTopic = q.aiResponse.importantConcepts[0] ?? 'General Doubt';
-    const existing = topicClusters.get(primaryTopic);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      topicClusters.set(primaryTopic, {
-        topic: primaryTopic,
-        count: 1,
-        sampleQuestion: q.questionText,
-      });
-    }
-  }
-
-  const topDoubts = [...topicClusters.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
-
-  const chapterDistribution: ChapterStat[] = [...chapterCounts.entries()].map(
-    ([chapterId, count]) => ({
-      chapterId,
-      chapterName: chapters.get(chapterId)?.chapterName ?? chapterId,
-      count,
-    })
-  );
-
-  const misunderstoodConcepts: ConceptStat[] = [...conceptCounts.entries()]
-    .map(([concept, count]) => ({ concept, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 6);
-
-  const recentQuestions: AnonymisedQuestion[] = sorted.slice(0, 10).map((q) => ({
-    questionId: q.questionId,
-    chapterId: q.chapterId,
-    questionText: q.questionText,
-    language: q.language,
-    createdAt: q.createdAt,
-  }));
-
-  return {
-    totalQuestions: sorted.length,
-    topDoubts,
-    chapterDistribution,
-    misunderstoodConcepts,
-    recentQuestions,
-  };
+  submitQuiz(
+    quizId: string,
+    userId: string,
+    answers: number[],
+    isDemo: boolean
+  ): Promise<Submission>;
+  getTeacherAnalytics(isDemo: boolean, classroomId?: string): Promise<TeacherAnalytics>;
 }
 
 export function createFirestoreService(
   db: Firestore | null,
   demoStore: DemoStore
 ): FirestoreService {
+  function database(): Firestore {
+    if (!db) throw new Error('Firebase storage unavailable');
+    return db;
+  }
+
+  const seedQuestions = [...demoStore.questions.values()];
   return {
+    sessions: createDemoSessions(demoStore),
     async getUser(userId, isDemo = false) {
-      if (!isDemo && db) {
-        const snap = await db.collection('users').doc(userId).get();
+      if (!isDemo) {
+        const snap = await database().collection('users').doc(userId).get();
         return snap.exists ? (snap.data() as UserProfile) : null;
       }
       return demoStore.users.get(userId) ?? null;
     },
 
     async upsertUser(profile) {
-      if (!profile.isDemo && db) {
-        await db.collection('users').doc(profile.userId).set(profile, { merge: true });
+      if (!profile.isDemo) {
+        await database().collection('users').doc(profile.userId).set(profile, { merge: true });
         return profile;
       }
       demoStore.users.set(profile.userId, profile);
@@ -121,46 +65,52 @@ export function createFirestoreService(
     },
 
     async updateUser(userId, updates, isDemo = false) {
-      const existing = await this.getUser(userId, isDemo);
-      if (!existing) return null;
-      const updated: UserProfile = {
-        ...existing,
-        ...updates,
-        // Never allow role or userId mutation here
-        role: existing.role,
-        userId: existing.userId,
+      const patch = {
+        ...(updates.name !== undefined && { name: updates.name }),
+        ...(updates.class !== undefined && { class: updates.class }),
+        ...(updates.preferredLanguage !== undefined && {
+          preferredLanguage: updates.preferredLanguage,
+        }),
       };
-      return this.upsertUser(updated);
+      if (!isDemo) {
+        if (Object.keys(patch).length)
+          await database().collection('users').doc(userId).update(patch);
+        return this.getUser(userId, false);
+      }
+      const existing = demoStore.users.get(userId);
+      if (!existing) return null;
+      const updated = { ...existing, ...patch };
+      demoStore.users.set(userId, updated);
+      return updated;
     },
 
     async getChapter(chapterId) {
-      if (db) {
-        const snap = await db.collection('chapters').doc(chapterId).get();
-        if (snap.exists) return snap.data() as ChapterRecord;
-      }
+      // The reviewed, versioned MVP text pins references for both auth modes.
+      // An earlier Firestore seed used different section numbers.
       return demoStore.chapters.get(chapterId) ?? null;
     },
 
     async saveQuestion(question, isDemo = false) {
-      if (!isDemo && db) {
-        await db.collection('questions').doc(question.questionId).set(question);
+      if (!isDemo) {
+        await database().collection('questions').doc(question.questionId).set(question);
         return question;
       }
+      if (isDemo && !demoStore.users.has(question.userId)) throw new Error('Demo session ended');
       demoStore.questions.set(question.questionId, question);
       return question;
     },
 
     async getQuestionById(questionId, isDemo = false) {
-      if (!isDemo && db) {
-        const snap = await db.collection('questions').doc(questionId).get();
+      if (!isDemo) {
+        const snap = await database().collection('questions').doc(questionId).get();
         return snap.exists ? (snap.data() as QuestionRecord) : null;
       }
       return demoStore.questions.get(questionId) ?? null;
     },
 
     async getUserQuestions(userId, limit = 10, isDemo = false) {
-      if (!isDemo && db) {
-        const snap = await db
+      if (!isDemo) {
+        const snap = await database()
           .collection('questions')
           .where('userId', '==', userId)
           .orderBy('createdAt', 'desc')
@@ -175,44 +125,72 @@ export function createFirestoreService(
     },
 
     async saveQuiz(quiz, isDemo = false) {
-      if (!isDemo && db) {
-        await db.collection('quizzes').doc(quiz.quizId).set(quiz);
+      if (!isDemo) {
+        await database().collection('quizzes').doc(quiz.quizId).set(quiz);
         return quiz;
       }
+      if (isDemo && !demoStore.users.has(quiz.userId)) throw new Error('Demo session ended');
       demoStore.quizzes.set(quiz.quizId, quiz);
       return quiz;
     },
 
     async getQuiz(quizId, isDemo = false) {
-      if (!isDemo && db) {
-        const snap = await db.collection('quizzes').doc(quizId).get();
+      if (!isDemo) {
+        const snap = await database().collection('quizzes').doc(quizId).get();
         return snap.exists ? (snap.data() as QuizRecord) : null;
       }
       return demoStore.quizzes.get(quizId) ?? null;
     },
 
-    async updateQuizScore(quizId, score, isDemo = false) {
-      if (!isDemo && db) {
-        await db.collection('quizzes').doc(quizId).update({ score });
-        return;
+    async submitQuiz(quizId, userId, answers, isDemo) {
+      if (!isDemo) {
+        const ref = database().collection('quizzes').doc(quizId);
+        return database().runTransaction(async (transaction) => {
+          const snapshot = await transaction.get(ref);
+          const quiz = snapshot.data() as QuizRecord | undefined;
+          const result = evaluateQuiz(quiz, userId, answers);
+          if (quiz && result.status === 200)
+            transaction.update(ref, {
+              score: result.score,
+              missedConcepts: missedConcepts(quiz, answers),
+            });
+          return result;
+        });
       }
-      const existing = demoStore.quizzes.get(quizId);
-      if (existing) {
-        demoStore.quizzes.set(quizId, { ...existing, score });
-      }
+      // No await between the read and write in this process-local store.
+      const quiz = demoStore.quizzes.get(quizId);
+      const result = evaluateQuiz(quiz, userId, answers);
+      if (quiz && result.status === 200)
+        demoStore.quizzes.set(quizId, { ...quiz, score: result.score });
+      return result;
     },
 
-    async getTeacherAnalytics(isDemo = false) {
-      if (!isDemo && db) {
-        const snap = await db
+    async getTeacherAnalytics(isDemo, classroomId) {
+      if (isDemo) return buildAnalytics(seedQuestions, demoStore.chapters, []);
+      if (!db || !classroomId) throw new Error('Classroom assignment required');
+      const [questions, quizzes] = await Promise.all([
+        db
           .collection('questions')
-          .orderBy('createdAt', 'desc')
-          .limit(100)
-          .get();
-        const realQuestions = snap.docs.map((doc) => doc.data() as QuestionRecord);
-        return buildAnalytics(realQuestions, demoStore.chapters);
-      }
-      return buildAnalytics([...demoStore.questions.values()], demoStore.chapters);
+          .where('classroomId', '==', classroomId)
+          .select(
+            'questionId',
+            'chapterId',
+            'createdAt',
+            'language',
+            'aiResponse.importantConcepts'
+          )
+          .get(),
+        db
+          .collection('quizzes')
+          .where('classroomId', '==', classroomId)
+          .select('missedConcepts')
+          .get(),
+      ]);
+      return buildAnalytics(
+        questions.docs.map((doc) => doc.data() as QuestionRecord),
+        demoStore.chapters,
+        quizzes.docs.flatMap((doc) => doc.get('missedConcepts') ?? [])
+      );
     },
   };
 }

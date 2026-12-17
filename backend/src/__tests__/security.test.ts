@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { bearer } from './sessionHelper.js';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,7 +28,7 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
 
     const res = await request(app)
       .post('/api/doubts/solve')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is photosynthesis?')
       .field('language', 'en')
       .attach('image', Buffer.from('%PDF-1.4 fake png'), {
@@ -39,7 +41,7 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
     expect(solveDoubt).not.toHaveBeenCalled();
   });
 
-  it('accepts valid JPEG magic bytes (FF D8 FF)', async () => {
+  it('accepts a decodable JPEG image', async () => {
     const solveDoubt = vi.fn(async () => ({
       directAnswer: 'Leaves make food.',
       stepByStepExplanation: ['Step 1'],
@@ -56,10 +58,10 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
       },
     });
 
-    const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+    const jpegBytes = readFileSync(new URL('./fixtures/page.jpg', import.meta.url));
     const res = await request(app)
       .post('/api/doubts/solve')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is photosynthesis?')
       .field('language', 'en')
       .attach('image', jpegBytes, {
@@ -77,12 +79,12 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
 
     expect(validateTextbookReference('Section 9.9: Quantum Biology', chapterText, true)).toEqual({
       textbookReference: null,
-      isAvailableInText: true,
+      isAvailableInText: false,
     });
 
     expect(validateTextbookReference('Page 42, Paragraph 3', chapterText, true)).toEqual({
       textbookReference: null,
-      isAvailableInText: true,
+      isAvailableInText: false,
     });
 
     expect(validateTextbookReference('Section 1.2: Photosynthesis', chapterText, true)).toEqual({
@@ -101,25 +103,21 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
     }));
     const mockDb = {
       collection: vi.fn(() => ({
-        orderBy: vi.fn(() => ({
-          limit: vi.fn(() => ({
-            get: mockRealGet,
-          })),
-        })),
+        where: vi.fn(() => ({ select: vi.fn(() => ({ get: mockRealGet })) })),
       })),
     } as unknown as import('firebase-admin/firestore').Firestore;
 
     const service = createFirestoreService(mockDb, demoStore);
 
     // Real teacher must NOT see seeded demo questions
-    const realAnalytics = await service.getTeacherAnalytics(false);
-    expect(mockRealGet).toHaveBeenCalledTimes(1);
+    const realAnalytics = await service.getTeacherAnalytics(false, 'assigned');
+    expect(mockRealGet).toHaveBeenCalledTimes(2);
     expect(realAnalytics.totalQuestions).toBe(0);
     expect(realAnalytics.recentQuestions).toEqual([]);
 
     // Demo teacher must NOT query real Firestore
     const demoAnalytics = await service.getTeacherAnalytics(true);
-    expect(mockRealGet).toHaveBeenCalledTimes(1); // unchanged
+    expect(mockRealGet).toHaveBeenCalledTimes(2); // unchanged
     expect(demoAnalytics.totalQuestions).toBe(demoStore.questions.size);
   });
 
@@ -165,4 +163,46 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
     expect(res.body.error).toBe('Internal server error');
     expect(JSON.stringify(res.body)).not.toContain('postgres://');
   });
+});
+
+it('ignores stale cloud chapter numbering and never loads cloud content for demo users', async () => {
+  const store = createDemoStore();
+  const [chapter] = store.chapters.values();
+  const get = vi.fn().mockResolvedValue({
+    exists: true,
+    data: () => ({ ...chapter, textbookInformation: 'Section 1.4 Soil: obsolete.' }),
+  });
+  const db = {
+    collection: () => ({ doc: () => ({ get }) }),
+  } as unknown as import('firebase-admin/firestore').Firestore;
+  const service = createFirestoreService(db, store);
+  expect(await service.getChapter(chapter.chapterId, true)).toEqual(chapter);
+  expect(get).not.toHaveBeenCalled();
+  expect(await service.getChapter(chapter.chapterId, false)).toEqual(chapter);
+});
+it('never writes a profile patch through an identity or storage flag taken from a legacy document', async () => {
+  const store = createDemoStore();
+  const original = {
+    userId: 'wrong',
+    role: 'teacher',
+    isDemo: true,
+    name: 'Old',
+    class: 7,
+    preferredLanguage: 'en',
+    createdAt: new Date().toISOString(),
+  };
+  const update = vi.fn();
+  const db = {
+    collection: () => ({
+      doc: (id: string) => ({
+        id,
+        get: async () => ({ exists: true, data: () => original }),
+        update,
+      }),
+    }),
+  } as unknown as import('firebase-admin/firestore').Firestore;
+  const service = createFirestoreService(db, store);
+  await service.updateUser('verified', { name: 'New' }, false);
+  expect(update).toHaveBeenCalledWith({ name: 'New' });
+  expect(store.users.size).toBe(0);
 });

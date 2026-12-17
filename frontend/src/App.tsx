@@ -11,7 +11,7 @@ function PlaceholderPage({ titleKey }: { titleKey: string }) {
   return (
     <PageShell>
       <div className="rounded-2xl bg-white border border-slate-200 p-6">
-        <h1 className="text-2xl font-bold text-[#0F2A4A]">{t(titleKey)}</h1>
+        <h1 className="text-2xl font-bold text-navy">{t(titleKey)}</h1>
       </div>
     </PageShell>
   );

@@ -8,7 +8,9 @@
     "teacher": "Teacher View",
     "login": "Sign In",
     "logout": "Sign Out",
-    "languageLabel": "Bhasha"
+    "languageLabel": "Bhasha",
+    "main": "Main navigation",
+    "toggle": "Menu kholein ya band karein"
   },
   "landing": {
     "badge": "NCERT Class 7 Science • Chapter 1",
@@ -35,7 +37,11 @@
     "demoDivider": "Ya turant try karein",
     "demoStudent": "Demo Student (Class 7)",
     "demoTeacher": "Demo Teacher",
-    "firebaseUnavailable": "Firebase client configure nahi hai. Neeche Demo Student ya Demo Teacher mode use karein."
+    "firebaseUnavailable": "Firebase client configure nahi hai. Neeche Demo Student ya Demo Teacher mode use karein.",
+    "signInOnly": "Padhai jaari rakhne ke liye sign in karein.",
+    "unavailable": "Abhi sign in nahi ho sakta. Thodi der baad phir try karein.",
+    "signInFailed": "Sign in nahi hua. Apni details check karke phir try karein.",
+    "invalidFields": "Sahi email address aur password daalein."
   },
   "dashboard": {
     "welcome": "Wapas swagat hai",
@@ -108,5 +114,20 @@
     "loading": "Load ho raha hai...",
     "errorGeneric": "Kuch gadbad ho gayi. Please dobara try karein.",
     "retry": "Dobara Try Karein"
+  },
+  "errors": {
+    "INVALID_REQUEST": "Details check karke phir try karein.",
+    "UNAUTHORIZED": "Phir se sign in karein.",
+    "FORBIDDEN": "Aapke paas is feature ka access nahi hai.",
+    "NOT_FOUND": "Yeh jaankari nahi mili.",
+    "CONFLICT": "Latest changes dekhne ke liye page refresh karein.",
+    "PAYLOAD_TOO_LARGE": "Chhoti file chunein.",
+    "RATE_LIMITED": "Bahut saari attempts hui hain. Thodi der baad try karein.",
+    "INTERNAL_ERROR": "Kuch galat hua. Phir try karein.",
+    "UPSTREAM_ERROR": "Service se sahi response nahi mila. Baad mein try karein.",
+    "UNAVAILABLE": "Service available nahi hai. Baad mein try karein.",
+    "TIMEOUT": "Kaafi waqt lag gaya. Phir try karein.",
+    "NETWORK": "Internet connection check karke phir try karein.",
+    "INVALID_RESPONSE": "Response padh nahi paaye. Phir try karein."
   }
 }

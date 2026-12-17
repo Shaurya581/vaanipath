@@ -1,93 +1,56 @@
-import type {
-  LanguageCode,
-  QuestionRecord,
-  QuizEvaluationItem,
-  QuizQuestionPublic,
-  TeacherAnalytics,
-  UserProfile,
-  UserRole,
-} from '../types';
+import { responses, type LanguageCode, type UserProfile, type UserRole } from '../types';
+import { requestJson, type TokenSource } from './request';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
-
-export class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function requestJson<T>(
-  path: string,
-  options: RequestInit & { token?: string | null } = {}
-): Promise<T> {
-  const { token, headers, ...rest } = options;
-  const mergedHeaders = new Headers(headers);
-
-  if (token) {
-    mergedHeaders.set('Authorization', `Bearer ${token}`);
-  }
-  if (!(rest.body instanceof FormData) && !mergedHeaders.has('Content-Type')) {
-    mergedHeaders.set('Content-Type', 'application/json');
-  }
-
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    headers: mergedHeaders,
-  });
-
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) {
-    const msg =
-      typeof data.error === 'string' && data.error
-        ? data.error
-        : `Request failed with status ${res.status}`;
-    throw new ApiError(res.status, msg);
-  }
-
-  return data as T;
-}
+export { ApiError } from './request';
 
 export const apiClient = {
-  demoLogin(role: UserRole, preferredLanguage: LanguageCode) {
-    return requestJson<{ token: string; user: UserProfile }>('/api/auth/demo', {
-      method: 'POST',
-      body: JSON.stringify({ role, preferredLanguage }),
-    });
+  health() {
+    return requestJson(responses.health, '/api/health');
   },
 
-  getMe(token: string) {
-    return requestJson<{ user: UserProfile }>('/api/auth/me', { token });
+  logout(token: TokenSource) {
+    return requestJson(responses.logout, '/api/auth/logout', { method: 'POST', token });
+  },
+
+  demoLogin(role: UserRole, preferredLanguage: LanguageCode) {
+    return requestJson(
+      responses.demo.refine((data) => data.user.role === role),
+      '/api/auth/demo',
+      {
+        method: 'POST',
+        body: JSON.stringify({ role, preferredLanguage }),
+      }
+    );
+  },
+
+  getMe(token: TokenSource) {
+    return requestJson(responses.profile, '/api/auth/me', { token });
   },
 
   updateMe(
-    token: string,
+    token: TokenSource,
     updates: Partial<Pick<UserProfile, 'preferredLanguage' | 'name' | 'class'>>
   ) {
-    return requestJson<{ user: UserProfile }>('/api/auth/me', {
+    return requestJson(responses.profile, '/api/auth/me', {
       method: 'PATCH',
       token,
       body: JSON.stringify(updates),
     });
   },
 
-  transcribeAudio(token: string, audioBlob: Blob, language: LanguageCode) {
+  transcribeAudio(token: TokenSource, audioBlob: Blob, language: LanguageCode) {
     const form = new FormData();
     form.append('audio', audioBlob, 'recording.webm');
     form.append('language', language);
-    return requestJson<{ transcript: string; language: LanguageCode }>(
-      '/api/speech/transcribe',
-      {
-        method: 'POST',
-        token,
-        body: form,
-      }
-    );
+    return requestJson(responses.transcript, '/api/speech/transcribe', {
+      method: 'POST',
+      token,
+      body: form,
+    });
   },
 
   solveDoubt(
-    token: string,
+    token: TokenSource,
     params: {
       questionText: string;
       language: LanguageCode;
@@ -102,27 +65,19 @@ export const apiClient = {
     if (params.image) {
       form.append('image', params.image);
     }
-    return requestJson<QuestionRecord>('/api/doubts/solve', {
+    return requestJson(responses.question, '/api/doubts/solve', {
       method: 'POST',
       token,
       body: form,
     });
   },
 
-  getDoubtHistory(token: string, limit = 10) {
-    return requestJson<{ questions: QuestionRecord[] }>(
-      `/api/doubts/history?limit=${limit}`,
-      { token }
-    );
+  getDoubtHistory(token: TokenSource, limit = 10) {
+    return requestJson(responses.history, `/api/doubts/history?limit=${limit}`, { token });
   },
 
-  synthesizeSpeech(token: string, text: string, language: LanguageCode) {
-    return requestJson<{
-      audioBase64: string | null;
-      mimeType: string | null;
-      fallbackRecommended: boolean;
-      reason?: string;
-    }>('/api/tts', {
+  synthesizeSpeech(token: TokenSource, text: string, language: LanguageCode) {
+    return requestJson(responses.speech, '/api/tts', {
       method: 'POST',
       token,
       body: JSON.stringify({ text, language }),
@@ -130,35 +85,25 @@ export const apiClient = {
   },
 
   generateQuiz(
-    token: string,
+    token: TokenSource,
     params: { chapterId: string; questionId?: string; language: LanguageCode }
   ) {
-    return requestJson<{
-      quizId: string;
-      chapterId: string;
-      language: LanguageCode;
-      questions: QuizQuestionPublic[];
-    }>('/api/quizzes/generate', {
+    return requestJson(responses.quiz, '/api/quizzes/generate', {
       method: 'POST',
       token,
       body: JSON.stringify(params),
     });
   },
 
-  submitQuiz(token: string, quizId: string, answers: number[]) {
-    return requestJson<{
-      quizId: string;
-      score: number;
-      total: number;
-      results: QuizEvaluationItem[];
-    }>(`/api/quizzes/${quizId}/submit`, {
+  submitQuiz(token: TokenSource, quizId: string, answers: number[]) {
+    return requestJson(responses.result, `/api/quizzes/${encodeURIComponent(quizId)}/submit`, {
       method: 'POST',
       token,
       body: JSON.stringify({ answers }),
     });
   },
 
-  getTeacherAnalytics(token: string) {
-    return requestJson<TeacherAnalytics>('/api/teacher/analytics', { token });
+  getTeacherAnalytics(token: TokenSource) {
+    return requestJson(responses.analytics, '/api/teacher/analytics', { token });
   },
 };

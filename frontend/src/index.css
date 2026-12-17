@@ -5,6 +5,9 @@
   --color-navy-dark: #091B30;
   --color-teal: #0D9488;
   --color-teal-dark: #0F766E;
+  --color-teal-hover: #115E59;
+  --color-soft-yellow-dark: #EAB308;
+  --color-navy-light: #1E3A5F;
   --color-warm-white: #FAF8F5;
   --color-soft-yellow: #FACC15;
   --color-soft-yellow-light: #FEF9C3;
@@ -22,9 +25,15 @@
     color: var(--color-ink);
   }
 
+  main {
+    overflow-wrap: anywhere;
+  }
+
   button,
   a,
   [role="button"] {
+    min-width: 44px;
+    min-height: 44px;
     cursor: pointer;
   }
 

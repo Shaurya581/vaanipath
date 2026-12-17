@@ -1,60 +1,114 @@
-export type LanguageCode = 'en' | 'hi' | 'hinglish' | 'ta';
+import { z } from 'zod';
 
-export type UserRole = 'student' | 'teacher';
+const text = z.string().trim().min(1);
+const count = z.number().int().nonnegative();
+const index = count.max(3);
+const language = z.enum(['en', 'hi', 'hinglish', 'ta']);
+const role = z.enum(['student', 'teacher']);
+const timestamp = z.string().datetime({ offset: true });
 
-export interface UserProfile {
-  userId: string;
-  name: string;
-  role: UserRole;
-  preferredLanguage: LanguageCode;
-  class: number;
-  createdAt: string;
-  isDemo?: boolean;
-}
+const user = z.object({
+  userId: text,
+  name: text,
+  role,
+  preferredLanguage: language,
+  class: z.number().int().min(6).max(10),
+  createdAt: timestamp,
+  isDemo: z.boolean().optional(),
+});
 
-export interface DoubtAnswer {
-  directAnswer: string;
-  stepByStepExplanation: string[];
-  importantConcepts: string[];
-  textbookReference: string | null;
-  isAvailableInText: boolean;
-}
+export const demoSession = z.object({
+  token: z.string().regex(/^demo:[A-Za-z0-9_-]+$/),
+  expiresAt: timestamp.refine((value) => Date.parse(value) > Date.now()),
+});
 
-export interface QuestionRecord {
-  questionId: string;
-  userId: string;
-  chapterId: string;
-  questionText: string;
-  language: LanguageCode;
-  textbookReference: string | null;
-  aiResponse: DoubtAnswer;
-  createdAt: string;
-}
+const answer = z.object({
+  directAnswer: text,
+  stepByStepExplanation: z.array(text),
+  importantConcepts: z.array(text),
+  textbookReference: text.nullable(),
+  isAvailableInText: z.boolean(),
+});
 
-export interface QuizQuestionPublic {
-  id: string;
-  question: string;
-  options: [string, string, string, string];
-}
+const summary = z.object({
+  questionId: text,
+  chapterId: text,
+  questionText: text,
+  language,
+  createdAt: timestamp,
+});
+const question = summary.extend({
+  userId: text,
+  textbookReference: text.nullable(),
+  aiResponse: answer,
+});
+const quizQuestion = z.object({
+  id: text,
+  question: text,
+  options: z.tuple([text, text, text, text]),
+});
+const evaluation = z.object({
+  id: text,
+  selectedIndex: index,
+  correctIndex: index,
+  isCorrect: z.boolean(),
+  explanation: text,
+});
 
-export interface QuizEvaluationItem {
-  id: string;
-  selectedIndex: number;
-  correctIndex: number;
-  isCorrect: boolean;
-  explanation: string;
-}
+export const responses = {
+  health: z.object({
+    ok: z.literal(true),
+    demoModeEnabled: z.boolean(),
+    firebaseConfigured: z.boolean(),
+    geminiConfigured: z.boolean(),
+  }),
+  demo: demoSession.extend({ user: user.extend({ isDemo: z.literal(true) }) }),
+  profile: z.object({ user }),
+  logout: z.object({ ok: z.literal(true) }),
+  question,
+  history: z.object({ questions: z.array(question) }),
+  transcript: z.object({ transcript: text, language }),
+  speech: z.discriminatedUnion('fallbackRecommended', [
+    z.object({
+      fallbackRecommended: z.literal(true),
+      audioBase64: z.null(),
+      mimeType: z.null(),
+      reason: text.optional(),
+    }),
+    z.object({
+      fallbackRecommended: z.literal(false),
+      audioBase64: text,
+      mimeType: text.startsWith('audio/'),
+      reason: text.optional(),
+    }),
+  ]),
+  quiz: z.object({
+    quizId: text,
+    chapterId: text,
+    language,
+    questions: z.array(quizQuestion).length(3),
+  }),
+  result: z.object({
+    quizId: text,
+    score: count.max(3),
+    total: z.literal(3),
+    results: z.array(evaluation).length(3),
+  }),
+  analytics: z.object({
+    totalQuestions: count,
+    topDoubts: z.array(z.object({ topic: text, count, sampleQuestion: text })),
+    chapterDistribution: z.array(z.object({ chapterId: text, chapterName: text, count })),
+    misunderstoodConcepts: z.array(z.object({ concept: text, count })),
+    recentQuestions: z.array(summary),
+  }),
+};
 
-export interface TeacherAnalytics {
-  totalQuestions: number;
-  topDoubts: { topic: string; count: number; sampleQuestion: string }[];
-  chapterDistribution: { chapterId: string; chapterName: string; count: number }[];
-  misunderstoodConcepts: { concept: string; count: number }[];
-  recentQuestions: {
-    questionId: string;
-    chapterId: string;
-    questionText: string;
-    language: LanguageCode;
-    createdAt: string;
-  }[];
-}
+export type LanguageCode = z.infer<typeof language>;
+export type UserRole = z.infer<typeof role>;
+export type UserProfile = z.infer<typeof user>;
+export type DemoSession = z.infer<typeof demoSession>;
+export type DoubtAnswer = z.infer<typeof answer>;
+export type QuestionRecord = z.infer<typeof question>;
+export type QuizQuestionPublic = z.infer<typeof quizQuestion>;
+export type QuizEvaluationItem = z.infer<typeof evaluation>;
+export type TeacherAnalytics = z.infer<typeof responses.analytics>;

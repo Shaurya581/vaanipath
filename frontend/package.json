@@ -2,6 +2,7 @@
   "name": "vaanipath-frontend",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=22.12.0" },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,11 +12,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "firebase": "^11.3.0",
+    "firebase": "^13.5.1",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.1.5"
+    "react-router-dom": "^7.1.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.6",

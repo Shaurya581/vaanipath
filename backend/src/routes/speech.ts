@@ -1,7 +1,8 @@
+import { sendError, providerFailure } from '../middleware/errorHandler.js';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { audioUpload, isValidAudioSignature } from '../middleware/upload.js';
+import { audioUpload, validateAudio } from '../middleware/upload.js';
 import type { GeminiService } from '../services/geminiService.js';
 
 const TranscribeBodySchema = z.object({
@@ -13,10 +14,7 @@ interface SpeechRouterDeps {
   geminiService: GeminiService;
 }
 
-export function createSpeechRouter({
-  requireAuth,
-  geminiService,
-}: SpeechRouterDeps): Router {
+export function createSpeechRouter({ requireAuth, geminiService }: SpeechRouterDeps): Router {
   const router = Router();
 
   router.post(
@@ -26,31 +24,24 @@ export function createSpeechRouter({
     asyncHandler(async (req, res) => {
       const parsed = TranscribeBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        res.status(400).json({ error: 'Unsupported or missing language' });
+        sendError(res, 400, 'Unsupported or missing language');
         return;
       }
 
       if (!req.file) {
-        res.status(400).json({ error: 'Audio file is required' });
+        sendError(res, 400, 'Audio file is required');
         return;
       }
 
-      if (!isValidAudioSignature(req.file.buffer)) {
-        res.status(400).json({ error: 'Invalid audio file signature.' });
-        return;
-      }
-
+      const recording = await validateAudio(req.file);
       try {
         const result = await geminiService.transcribeAudio({
-          audioBuffer: req.file.buffer,
-          mimeType: req.file.mimetype,
+          ...recording,
           language: parsed.data.language,
         });
         res.status(200).json(result);
-      } catch {
-        res.status(502).json({
-          error: 'Unable to transcribe audio right now. Please try again.',
-        });
+      } catch (error) {
+        providerFailure(res, error);
       }
     })
   );

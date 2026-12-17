@@ -1,25 +1,19 @@
+import { sendError } from '../middleware/errorHandler.js';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { Auth } from 'firebase-admin/auth';
 import type { AppConfig } from '../config/env.js';
 import type { FirestoreService } from '../services/firestoreService.js';
-import type { UserProfile, UserRole } from '../types/api.js';
+import type { UserProfile } from '../types/api.js';
 
 export interface AuthenticatedRequest extends Request {
   user?: UserProfile;
+  classroomId?: string;
 }
 
 interface AuthMiddlewareDeps {
   config: AppConfig;
   firestoreService: FirestoreService;
   firebaseAuth: Auth | null;
-}
-
-function parseDemoToken(token: string): { role: UserRole; userId: string } | null {
-  const parts = token.split(':');
-  if (parts.length !== 3 || parts[0] !== 'demo') return null;
-  const [, role, userId] = parts;
-  if ((role !== 'student' && role !== 'teacher') || !userId) return null;
-  return { role, userId };
 }
 
 export function createAuthMiddleware({
@@ -30,7 +24,7 @@ export function createAuthMiddleware({
   return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Missing or invalid Authorization header' });
+      sendError(res, 401, 'Missing or invalid Authorization header');
       return;
     }
 
@@ -38,76 +32,88 @@ export function createAuthMiddleware({
 
     if (token.startsWith('demo:')) {
       if (!config.demoModeEnabled) {
-        res.status(401).json({ error: 'Demo mode is disabled' });
+        sendError(res, 401, 'Demo mode is disabled');
         return;
       }
-      const parsed = parseDemoToken(token);
-      if (!parsed) {
-        res.status(401).json({ error: 'Invalid demo token' });
-        return;
-      }
-
-      let profile = await firestoreService.getUser(parsed.userId, true);
+      const profile = firestoreService.sessions.resolve(token);
       if (!profile) {
-        profile = await firestoreService.upsertUser({
-          userId: parsed.userId,
-          name: parsed.role === 'teacher' ? 'Demo Teacher' : 'Demo Student',
-          role: parsed.role,
-          preferredLanguage: 'en',
-          class: 7,
-          createdAt: new Date().toISOString(),
-          isDemo: true,
-        });
+        sendError(res, 401, 'Invalid or expired demo session');
+        return;
       }
-      req.user = { ...profile, isDemo: true };
+      req.user = profile;
       next();
       return;
     }
 
     if (!firebaseAuth) {
-      res.status(401).json({ error: 'Firebase authentication is not configured' });
+      sendError(res, 401, 'Firebase authentication is not configured');
       return;
     }
 
     try {
-      const decoded = await firebaseAuth.verifyIdToken(token);
-      if (decoded.uid.startsWith('demo-')) {
-        res.status(401).json({ error: 'Invalid user identifier' });
+      const decoded = await firebaseAuth.verifyIdToken(token, true);
+      if (decoded.uid.startsWith('demo-') || decoded.uid.includes('/')) {
+        sendError(res, 401, 'Invalid user identifier');
         return;
       }
 
-      let profile = await firestoreService.getUser(decoded.uid, false);
-      if (!profile) {
-        const claimRole = decoded.role === 'teacher' ? 'teacher' : 'student';
-        profile = await firestoreService.upsertUser({
-          userId: decoded.uid,
-          name: decoded.name ?? decoded.email ?? 'Student',
-          role: claimRole,
-          preferredLanguage: 'en',
-          class: 7,
-          createdAt: new Date().toISOString(),
-          isDemo: false,
-        });
+      // Both the signed token and the current Admin record must authorize access.
+      // This also closes the window between role removal and the next token refresh.
+      const account = await firebaseAuth.getUser(decoded.uid);
+      if (account.disabled) {
+        sendError(res, 401, 'Account disabled');
+        return;
       }
-      req.user = { ...profile, isDemo: false };
-      next();
-    } catch {
-      res.status(401).json({ error: 'Invalid or expired authentication token' });
+      const claims = account.customClaims ?? {};
+      if (
+        typeof decoded.classroomId === 'string' &&
+        /^[A-Za-z0-9_-]{1,100}$/.test(decoded.classroomId) &&
+        claims.classroomId === decoded.classroomId
+      ) {
+        req.classroomId = decoded.classroomId;
+      }
+      const role =
+        req.classroomId && decoded.role === 'teacher' && claims.role === 'teacher'
+          ? 'teacher'
+          : 'student';
+      const stored = await firestoreService.getUser(decoded.uid, false);
+      const profile: UserProfile = {
+        userId: decoded.uid,
+        role,
+        isDemo: false,
+        name: stored?.name || decoded.name || (role === 'teacher' ? 'Teacher' : 'Student'),
+        preferredLanguage: stored?.preferredLanguage ?? 'en',
+        class: stored?.class ?? 7,
+        createdAt: stored?.createdAt ?? new Date().toISOString(),
+      };
+      if (!stored || stored.role !== role || stored.userId !== decoded.uid || stored.isDemo) {
+        await firestoreService.upsertUser(profile);
+      }
+      req.user = profile;
+    } catch (error) {
+      const code = (error as { code?: string })?.code ?? '';
+      if (
+        /^auth\/(argument-error|invalid-id-token|id-token-expired|id-token-revoked|user-disabled|user-not-found)$/.test(
+          code
+        )
+      ) {
+        sendError(res, 401, 'Invalid or expired authentication token');
+      } else {
+        sendError(res, 503, 'Authentication service unavailable');
+      }
+      return;
     }
+    next();
   };
 }
 
-export function requireTeacher(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
+export function requireTeacher(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   if (!req.user) {
-    res.status(401).json({ error: 'Authentication required' });
+    sendError(res, 401, 'Authentication required');
     return;
   }
-  if (req.user.role !== 'teacher') {
-    res.status(403).json({ error: 'Teacher role required' });
+  if (req.user.role !== 'teacher' || (!req.user.isDemo && !req.classroomId)) {
+    sendError(res, 403, 'Teacher role required');
     return;
   }
   next();

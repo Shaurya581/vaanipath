@@ -1,137 +1,137 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 import { AuthProvider } from '../context/AuthContext';
 import { LanguageProvider } from '../context/LanguageContext';
+import { LANGUAGES, translate } from '../i18n';
 import { AuthPage } from '../pages/AuthPage';
 import { LandingPage } from '../pages/LandingPage';
+import { demo, health } from '../test/authFixtures';
 
-describe('Task 6: AuthContext, ProtectedRoute, LandingPage & AuthPage', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    localStorage.clear();
-  });
+function mount(path = '/auth') {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <LanguageProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/auth" element={<AuthPage />} />
+            <Route
+              path="/dashboard"
+              element={<ProtectedRoute>Student Dashboard Loaded</ProtectedRoute>}
+            />
+            <Route
+              path="/teacher"
+              element={
+                <ProtectedRoute requiredRole="teacher">Teacher Dashboard Loaded</ProtectedRoute>
+              }
+            />
+          </Routes>
+        </AuthProvider>
+      </LanguageProvider>
+    </MemoryRouter>
+  );
+}
 
-  it('logs in via Demo Student button and navigates to /dashboard', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          token: 'demo:student:demo-student-1',
-          user: {
-            userId: 'demo-student-1',
-            name: 'Demo Student',
-            role: 'student',
-            preferredLanguage: 'en',
-            class: 7,
-            createdAt: new Date().toISOString(),
-            isDemo: true,
-          },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+it.each(['student', 'teacher'] as const)(
+  'starts a verified demo %s session and routes by role',
+  async (role) => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (path) =>
+        Response.json(String(path).endsWith('/health') ? health : demo(role))
+      );
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: new RegExp('Demo ' + role, 'i') }));
+    expect(
+      await screen.findByText(
+        role === 'teacher' ? 'Teacher Dashboard Loaded' : 'Student Dashboard Loaded'
       )
-    );
-
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/auth']}>
-        <LanguageProvider>
-          <AuthProvider>
-            <Routes>
-              <Route path="/auth" element={<AuthPage />} />
-              <Route path="/dashboard" element={<div>Student Dashboard Loaded</div>} />
-            </Routes>
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
-
-    await user.click(screen.getByRole('button', { name: /Demo Student/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Student Dashboard Loaded')).toBeInTheDocument();
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/api/auth/demo'),
-      expect.objectContaining({ method: 'POST' })
-    );
-  });
-
-  it('displays API error message when demo login fails (e.g., disabled in production)', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(JSON.stringify({ error: 'Demo mode is disabled in this environment' }), {
-        status: 403,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    );
-
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter initialEntries={['/auth']}>
-        <LanguageProvider>
-          <AuthProvider>
-            <Routes>
-              <Route path="/auth" element={<AuthPage />} />
-            </Routes>
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
-
-    await user.click(screen.getByRole('button', { name: /Demo Teacher/i }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/Demo mode is disabled in this environment/i)
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('redirects unauthenticated users from ProtectedRoute to /auth', () => {
-    render(
-      <MemoryRouter initialEntries={['/dashboard']}>
-        <LanguageProvider>
-          <AuthProvider>
-            <Routes>
-              <Route path="/auth" element={<div>Auth Screen</div>} />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <div>Secret Dashboard</div>
-                  </ProtectedRoute>
-                }
-              />
-            </Routes>
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
-
-    expect(screen.getByText('Auth Screen')).toBeInTheDocument();
-    expect(screen.queryByText('Secret Dashboard')).not.toBeInTheDocument();
-  });
-
-  it('renders LandingPage and switches copy across all 4 languages', async () => {
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <LanguageProvider>
-          <AuthProvider>
-            <LandingPage />
-          </AuthProvider>
-        </LanguageProvider>
-      </MemoryRouter>
-    );
-
-    expect(
-      screen.getByText(/Understand Every Textbook Page in Your Own Language/i)
     ).toBeInTheDocument();
+    const post = fetch.mock.calls.find(([url]) => String(url).endsWith('/api/auth/demo'))?.[1];
+    expect(post?.method).toBe('POST');
+    expect(JSON.parse(String(post?.body))).toEqual({ role, preferredLanguage: 'en' });
+  }
+);
 
-    await user.click(screen.getAllByRole('button', { name: /தமிழ்/i })[0]);
+it.each(['/auth', '/'])('hides demo access when disabled at %s', async (path) => {
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(Response.json({ ...health, demoModeEnabled: false }));
+  mount(path);
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  expect(screen.queryByText(/demo|teacher dashboard/i)).toBeNull();
+});
+
+it('redirects unauthenticated users from ProtectedRoute', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(health));
+  mount('/dashboard');
+  expect(await screen.findByText('Welcome to VaaniPath')).toBeInTheDocument();
+  expect(screen.queryByText('Student Dashboard Loaded')).toBeNull();
+});
+
+it('switches the landing page, document title and menu labels across all four languages', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(health));
+  const user = userEvent.setup();
+  mount('/');
+  for (const { code, label, htmlLang } of LANGUAGES) {
+    await user.click(screen.getAllByRole('button', { name: label })[0]);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      translate(code, 'landing.heroTitle')
+    );
+    expect(document.title).toContain(translate(code, 'tagline'));
+    expect(document.documentElement.lang).toBe(htmlLang);
     expect(
-      screen.getByText(/உங்கள் மொழியிலேயே ஒவ்வொரு பாடப் பக்கத்தையும்/i)
+      screen.getByRole('navigation', { name: translate(code, 'nav.main') })
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: translate(code, 'nav.toggle') })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  }
+});
+
+it('translates a server error live without displaying backend details', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) =>
+    String(path).endsWith('/health')
+      ? Response.json(health)
+      : Response.json({ code: 'FORBIDDEN', error: 'sensitive details' }, { status: 403 })
+  );
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByRole('button', { name: /Demo Teacher/i }));
+  const alert = await screen.findByRole('alert');
+  for (const { code, label } of LANGUAGES) {
+    await user.click(screen.getAllByRole('button', { name: label })[0]);
+    expect(alert).toHaveTextContent(translate(code, 'errors.FORBIDDEN'));
+    expect(alert).not.toHaveTextContent(/sensitive|FORBIDDEN/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      translate(code, 'auth.title')
+    );
+  }
+});
+
+it('returns home when signing out on a restored protected route', async () => {
+  const { App } = await import('../App');
+  const teacher = demo('teacher');
+  sessionStorage.setItem('vaanipath_session', JSON.stringify(teacher));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (path) => {
+    if (String(path).endsWith('/health')) return Response.json(health);
+    if (String(path).endsWith('/logout')) return Response.json({ ok: true });
+    return Response.json(teacher);
   });
+  window.history.replaceState(null, '', '/teacher');
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Sign Out' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/'));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Understand Every Textbook');
 });

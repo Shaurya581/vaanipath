@@ -1,3 +1,4 @@
+import { sendError } from '../middleware/errorHandler.js';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { AppConfig } from '../config/env.js';
@@ -29,59 +30,60 @@ export function createAuthRouter({
 }: AuthRouterDeps): Router {
   const router = Router();
 
-  router.post('/demo', asyncHandler(async (req, res) => {
-    if (!config.demoModeEnabled) {
-      res.status(403).json({ error: 'Demo mode is disabled in this environment' });
-      return;
-    }
+  router.post(
+    '/demo',
+    asyncHandler(async (req, res) => {
+      if (!config.demoModeEnabled) {
+        sendError(res, 403, 'Demo mode is disabled in this environment');
+        return;
+      }
 
-    const parsed = DemoLoginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: 'Invalid demo login payload' });
-      return;
-    }
+      const parsed = DemoLoginSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendError(res, 400, 'Invalid demo login payload');
+        return;
+      }
 
-    const { role, preferredLanguage } = parsed.data;
-    const userId = `demo-${role}-1`;
-    const token = `demo:${role}:${userId}`;
+      const { role, preferredLanguage } = parsed.data;
+      res
+        .set('Cache-Control', 'no-store')
+        .json(firestoreService.sessions.issue(role, preferredLanguage));
+    })
+  );
 
-    const existing = await firestoreService.getUser(userId, true);
-    const user = await firestoreService.upsertUser({
-      userId,
-      name: existing?.name ?? (role === 'teacher' ? 'Demo Teacher' : 'Demo Student'),
-      role,
-      preferredLanguage,
-      class: existing?.class ?? 7,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-      isDemo: true,
-    });
-
-    res.status(200).json({ token, user });
-  }));
+  router.post('/logout', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (req.user?.isDemo)
+      firestoreService.sessions.revoke(req.headers.authorization!.slice(7).trim());
+    res.json({ ok: true });
+  });
 
   router.get('/me', requireAuth, (req: AuthenticatedRequest, res) => {
     res.status(200).json({ user: req.user });
   });
 
-  router.patch('/me', requireAuth, asyncHandler(async (req: AuthenticatedRequest, res) => {
-    const parsed = UpdateMeSchema.safeParse(req.body);
-    if (!parsed.success || !req.user) {
-      res.status(400).json({ error: 'Invalid profile update payload' });
-      return;
-    }
+  router.patch(
+    '/me',
+    requireAuth,
+    asyncHandler(async (req: AuthenticatedRequest, res) => {
+      const parsed = UpdateMeSchema.safeParse(req.body);
+      if (!parsed.success || !req.user) {
+        sendError(res, 400, 'Invalid profile update payload');
+        return;
+      }
 
-    const updated = await firestoreService.updateUser(
-      req.user.userId,
-      parsed.data,
-      Boolean(req.user.isDemo)
-    );
-    if (!updated) {
-      res.status(404).json({ error: 'User profile not found' });
-      return;
-    }
+      const updated = await firestoreService.updateUser(
+        req.user.userId,
+        parsed.data,
+        Boolean(req.user.isDemo)
+      );
+      if (!updated) {
+        sendError(res, 404, 'User profile not found');
+        return;
+      }
 
-    res.status(200).json({ user: updated });
-  }));
+      res.status(200).json({ user: { ...req.user, ...parsed.data } });
+    })
+  );
 
   return router;
 }

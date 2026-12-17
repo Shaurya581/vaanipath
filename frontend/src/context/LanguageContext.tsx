@@ -33,6 +33,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage access errors
     }
+    document.title = translate(language, 'appName') + ' — ' + translate(language, 'tagline');
     const meta = LANGUAGES.find((l) => l.code === language);
     if (meta) {
       document.documentElement.lang = meta.htmlLang;

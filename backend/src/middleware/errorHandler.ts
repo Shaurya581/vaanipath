@@ -1,22 +1,55 @@
-import type { ErrorRequestHandler } from 'express';
+import type { ErrorRequestHandler, Response } from 'express';
 import multer from 'multer';
 import { HttpError } from './upload.js';
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+const codes: Record<number, string> = {
+  400: 'INVALID_REQUEST',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  429: 'RATE_LIMITED',
+  500: 'INTERNAL_ERROR',
+  502: 'UPSTREAM_ERROR',
+  503: 'UNAVAILABLE',
+  504: 'TIMEOUT',
+};
+
+export function sendError(res: Response, status: number, error: string) {
+  res.status(status).json({ code: codes[status] ?? codes[500], error });
+}
+
+export function providerFailure(res: Response, error: unknown) {
+  const cause = error as { name?: string; status?: number };
+  if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError' || cause?.status === 504) {
+    sendError(res, 504, 'Service timed out');
+  } else {
+    sendError(res, 502, 'Unable to complete your request. Please try again.');
+  }
+}
+
+export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  if (res.headersSent) return next(err);
   if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(400).json({ error: 'Uploaded file exceeds the maximum allowed size.' });
-      return;
-    }
-    res.status(400).json({ error: 'Invalid file upload request.' });
-    return;
+    sendError(
+      res,
+      ['LIMIT_FILE_SIZE', 'LIMIT_FIELD_VALUE'].includes(err.code) ? 413 : 400,
+      err.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file exceeds the maximum allowed size.'
+        : 'Invalid file upload request.'
+    );
+  } else if (err instanceof HttpError) {
+    sendError(res, err.status, err.message);
+  } else if (err?.type === 'entity.too.large') {
+    sendError(res, 413, 'Request too large');
+  } else if (
+    err?.type === 'entity.parse.failed' ||
+    err?.status === 400 ||
+    /^(Multipart: |Unexpected end of form|Malformed part header)/.test(err?.message ?? '')
+  ) {
+    sendError(res, 400, 'Invalid request body');
+  } else {
+    sendError(res, 500, 'Internal server error');
   }
-
-  if (err instanceof HttpError) {
-    res.status(err.status).json({ error: err.message });
-    return;
-  }
-
-  // Never leak internal error details, stack traces, or credentials to clients
-  res.status(500).json({ error: 'Internal server error' });
 };

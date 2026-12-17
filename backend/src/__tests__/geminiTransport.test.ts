@@ -1,0 +1,331 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadEnv } from '../config/env.js';
+import { createGeminiService } from '../services/geminiService.js';
+
+function setup(...outputs: Array<string | { data: string; mimeType: string }>) {
+  const requests: Request[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    requests.push(new Request(url, init));
+    const output = outputs.shift();
+    if (!output) return new Response(null, { status: 400 });
+    const part = typeof output === 'string' ? { text: output } : { inlineData: output };
+    return Response.json({
+      candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [part] } }],
+    });
+  });
+  const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
+  return { requests, service };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const audio = { audioBuffer: Buffer.from('fixture'), mimeType: 'audio/wav' };
+
+describe('Gemini SDK requests', () => {
+  it('sends inline audio and text to supported models and uses v1beta for TTS', async () => {
+    const { requests, service } = setup('What is a leaf?', {
+      data: 'AAABAA==',
+      mimeType: 'audio/l16;rate=24000',
+    });
+    await service.transcribeAudio({ ...audio, language: 'en' });
+    await service.synthesizeSpeech({ text: 'Hello!', language: 'en' });
+    expect(requests.map((r) => new URL(r.url).pathname)).toEqual([
+      '/v1beta/models/gemini-3.5-flash-lite:generateContent',
+      '/v1beta/models/gemini-3.8-flash-tts:generateContent',
+    ]);
+    expect((await requests[0].json()).contents[0].parts[1].inlineData).toEqual({
+      data: 'Zml4dHVyZQ==',
+      mimeType: 'audio/wav',
+    });
+    expect((await requests[1].json()).generationConfig.responseModalities).toEqual(['AUDIO']);
+  });
+
+  it('aborts a stalled provider request and returns a TTS fallback within 30s', async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            aborted = true;
+            reject(new Error('timeout'));
+          });
+        })
+    );
+    const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
+    const result = service.synthesizeSpeech({ text: 'Hello', language: 'en' });
+    await vi.advanceTimersByTimeAsync(30_100);
+    expect(aborted).toBe(true);
+    await expect(result).resolves.toMatchObject({ fallbackRecommended: true, audioBase64: null });
+  });
+});
+
+describe('speech recognition', () => {
+  it('transliterates Hindi tokens in place without losing the English or Hindi part of Hinglish', async () => {
+    const { service, requests } = setup(
+      'Leaves में chlorophyll क्या करता है?',
+      '["mein","kya","karta","hai"]'
+    );
+    await expect(service.transcribeAudio({ ...audio, language: 'hinglish' })).resolves.toEqual({
+      transcript: 'Leaves mein chlorophyll kya karta hai?',
+      language: 'hinglish',
+    });
+    expect((await requests[1].json()).contents[0].parts[0].text).toContain(
+      '["में","क्या","करता","है"]'
+    );
+  });
+
+  it('rejects truncated speech instead of returning a partial question', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        candidates: [
+          {
+            finishReason: 'MAX_TOKENS',
+            content: { role: 'model', parts: [{ text: 'What is a' }] },
+          },
+        ],
+      })
+    );
+    const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
+    await expect(service.transcribeAudio({ ...audio, language: 'en' })).rejects.toThrow();
+  });
+
+  it('never returns partial transliteration', async () => {
+    const { service } = setup('Leaves क्या हैं?', '["kya"]');
+    await expect(service.transcribeAudio({ ...audio, language: 'hinglish' })).rejects.toThrow();
+  });
+
+  it.each([
+    ['ta', 'What is a plant?'],
+    ['ta', 'பச்சை क्या'],
+    ['en', 'क्या?'],
+    ['hi', 'Kya hai?'],
+    ['hinglish', 'என்ன?'],
+    ['en', 'a'.repeat(1001)],
+    ['ta', '???'],
+  ] as const)('rejects wrong script or unsubmitable %s questions', async (language, answer) => {
+    const { service } = setup(answer);
+    await expect(service.transcribeAudio({ ...audio, language })).rejects.toThrow();
+  });
+
+  it.each([
+    ['ta', 'chlorophyll என்றால் என்ன?'],
+    ['hi', 'chlorophyll क्या है?'],
+    ['hinglish', 'chlorophyll kya hai?'],
+    ['en', 'a'.repeat(1000)],
+  ] as const)('retains valid %s questions for editing', async (language, transcript) => {
+    const { service } = setup(transcript);
+    await expect(service.transcribeAudio({ ...audio, language })).resolves.toEqual({
+      transcript,
+      language,
+    });
+  });
+});
+
+describe('speech output', () => {
+  const wav = 'UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAAAAAEA';
+
+  it.each([
+    ['en', 'Green', 'English'],
+    ['hi', 'हरा', 'Hindi'],
+    ['ta', 'பச்சை', 'Tamil'],
+    ['hinglish', 'Leaves green kyun hain?', 'Hinglish'],
+  ] as const)(
+    'keeps %s pronunciation guidance separate from spoken words and preserves valid WAV',
+    async (language, text, name) => {
+      const { service, requests } = setup({ data: wav, mimeType: 'audio/wav' });
+      expect(await service.synthesizeSpeech({ text, language })).toEqual({
+        audioBase64: wav,
+        mimeType: 'audio/wav',
+        fallbackRecommended: false,
+      });
+      const part = (await requests[0].json()).contents[0].parts[0];
+      expect(part.text).toBe(text);
+      expect(part.speechMetadata?.style).toContain(name);
+    }
+  );
+
+  it('wraps 16-bit PCM at the declared rate with an accurate WAV header', async () => {
+    const { service } = setup({ data: 'AAABAA==', mimeType: 'audio/L16;codec=pcm;rate=16000' });
+    await expect(service.synthesizeSpeech({ text: 'Hello', language: 'en' })).resolves.toEqual({
+      audioBase64: wav,
+      mimeType: 'audio/wav',
+      fallbackRecommended: false,
+    });
+  });
+
+  it.each([
+    ['audio/pcm;bits=8', 'AAABAA=='],
+    ['audio/l16;codec=mp3', 'AAABAA=='],
+    ['audio/pcm;rate=24000;rate=16000', 'AAABAA=='],
+    ['audio/pcm;rate', 'AAABAA=='],
+    ['audio/l16', 'AA=='],
+    ['audio/pcm;rate=invalid', 'AAABAA=='],
+    ['audio/wav', 'AAABAA=='],
+    ['audio/wav', wav.slice(0, -4)],
+    ['text/html', 'AAABAA=='],
+    ['audio/pcm', 'AAABAA==???'],
+  ])('falls back for malformed or unsupported %s', async (mimeType, data) => {
+    const { service } = setup({ mimeType, data });
+    await expect(
+      service.synthesizeSpeech({ text: 'Hello', language: 'en' })
+    ).resolves.toMatchObject({
+      audioBase64: null,
+      mimeType: null,
+      fallbackRecommended: true,
+    });
+  });
+});
+
+describe('section evidence and availability', () => {
+  const chapterText =
+    'Section 1.1 Mode of Nutrition: Plants are autotrophs.\n\nSection 1.2 Photosynthesis: Leaves capture energy from sunlight.';
+  const input = {
+    questionText: 'How do leaves get energy?',
+    chapterText,
+    chapterName: 'Nutrition in Plants',
+    language: 'en',
+  } as const;
+  const result = {
+    directAnswer: 'Leaves capture sunlight.',
+    stepByStepExplanation: ['Chlorophyll captures sunlight.'],
+    importantConcepts: ['Sunlight'],
+    textbookReference: '1.2',
+    isAvailableInText: true,
+    chapterEvidence: 'Leaves capture energy from sunlight.',
+    imageEvidence: null,
+  };
+  const unavailable = {
+    textbookReference: null,
+    isAvailableInText: false,
+    importantConcepts: [],
+    stepByStepExplanation: [],
+  };
+
+  it.each([
+    { textbookReference: 'Section 1.2 page 999' },
+    { textbookReference: 'Leaves capture fictional energy' },
+    { textbookReference: 'Section 1.2: Made Up' },
+    { textbookReference: null },
+    { textbookReference: 'Section 1' },
+    { textbookReference: 'Section 1.1' },
+    { chapterEvidence: 'Leaves' },
+    { chapterEvidence: null },
+    { chapterEvidence: 'Leaves capture cosmic energy.' },
+    { directAnswer: 'See page 999.' },
+    { isAvailableInText: false },
+    { importantConcepts: ['Page no. 999'] },
+    { stepByStepExplanation: ['See paragraph number 4.'] },
+    { stepByStepExplanation: ['पत्तियाँ धूप ग्रहण करती हैं।'] },
+  ])('discards unsupported explanations for %j', async (changes) => {
+    const { service } = setup(JSON.stringify({ ...result, ...changes }));
+    const answer = await service.solveDoubt(input);
+    expect(answer).toMatchObject(unavailable);
+    expect(answer.directAnswer).toMatch(/cannot verify/i);
+  });
+
+  it.each([
+    ['en', 'Section 1.2: Photosynthesis', 'Leaves capture sunlight.', /cannot verify/i],
+    ['hi', 'अनुभाग 1.2', 'पत्तियाँ धूप ग्रहण करती हैं।', /पुष्टि/],
+    ['ta', 'பகுதி 1.2', 'இலைகள் சூரிய ஒளியைப் பெறுகின்றன.', /உறுதி/],
+    ['hinglish', 'Section 1.2: Photosynthesis', 'Leaves sunlight leti hain.', /nahi/],
+  ] as const)(
+    'builds %s references from trusted section IDs and localizes unavailability',
+    async (language, label, directAnswer, missing) => {
+      const { service } = setup(
+        JSON.stringify({ ...result, directAnswer, stepByStepExplanation: [directAnswer] }),
+        JSON.stringify({ ...result, isAvailableInText: false })
+      );
+      const answer = await service.solveDoubt({ ...input, language });
+      expect(answer).toMatchObject({
+        textbookReference: label,
+        isAvailableInText: true,
+        directAnswer,
+      });
+      expect(answer).not.toHaveProperty('chapterEvidence');
+      expect((await service.solveDoubt({ ...input, language })).directAnswer).toMatch(missing);
+    }
+  );
+
+  it.each(['பகுதி 1.2', 'अनुभाग 1.2', 'Section 1.2: Photosynthesis'])(
+    'accepts exact section label %s',
+    async (textbookReference) => {
+      const { service } = setup(JSON.stringify({ ...result, textbookReference }));
+      expect((await service.solveDoubt(input)).textbookReference).toBe(
+        'Section 1.2: Photosynthesis'
+      );
+    }
+  );
+
+  const photo = { ...input, imageBuffer: Buffer.from('fixture'), imageMimeType: 'image/png' };
+  const visible = 'The energy comes from the sun.';
+  it('checks the model citation against an independent reading of the photo', async () => {
+    const { service, requests } = setup(
+      JSON.stringify({ ...result, imageEvidence: visible }),
+      visible
+    );
+    const answer = await service.solveDoubt(photo);
+    expect(answer).toMatchObject({
+      isAvailableInText: true,
+      textbookReference: 'Section 1.2: Photosynthesis',
+    });
+    const check = (await requests[1].json()).contents[0].parts;
+    expect(check[0].text).not.toContain(visible);
+    expect(check[0].text).not.toContain(chapterText);
+    expect(check[1].inlineData).toEqual({ data: 'Zml4dHVyZQ==', mimeType: 'image/png' });
+  });
+
+  it.each([null, visible])(
+    'fails closed if a photo cannot substantiate %s',
+    async (imageEvidence) => {
+      const { service } = setup(
+        JSON.stringify({ ...result, imageEvidence }),
+        'Something unrelated appears here.'
+      );
+      expect(await service.solveDoubt(photo)).toMatchObject(unavailable);
+    }
+  );
+});
+
+describe('generated quiz evidence', () => {
+  const input = {
+    chapterText:
+      'Section 1.1 Leaves: Leaves use sunlight to make food. Plants absorb water through roots. Stomata are pores on leaves.',
+    chapterName: 'Leaves',
+    language: 'en' as const,
+  };
+  const questions = [
+    ['What do leaves use to make food?', 'Sunlight', 'Leaves use sunlight to make food.'],
+    ['Which part absorbs water?', 'Roots', 'Plants absorb water through roots.'],
+    ['What are stomata?', 'Pores', 'Stomata are pores on leaves.'],
+  ].map(([question, answer, chapterEvidence], i) => ({
+    id: String(i),
+    question,
+    options: [answer, 'Sand', 'Ice', 'Insects'],
+    correctIndex: 0,
+    explanation: chapterEvidence,
+    chapterEvidence,
+  }));
+  it('checks source quotes and strips private evidence', async () => {
+    const { service } = setup(JSON.stringify({ questions }));
+    const result = await service.generateQuiz(input);
+    expect(result).toHaveLength(3);
+    expect(result[0]).not.toHaveProperty('chapterEvidence');
+  });
+  it.each([
+    { chapterEvidence: 'A quote that never appeared.' },
+    { explanation: 'See page 123.' },
+    { question: 'இலைகள் என்ன செய்கின்றன?' },
+    { question: 'What do leaves use? Correct answer: Sunlight' },
+    { options: ['Sunlight (correct)', 'Sand', 'Ice', 'Insects'] },
+  ])('rejects unsafe provider quiz fields %j', async (changes) => {
+    const { service } = setup(
+      JSON.stringify({ questions: [{ ...questions[0], ...changes }, ...questions.slice(1)] })
+    );
+    await expect(service.generateQuiz(input)).rejects.toThrow();
+  });
+});

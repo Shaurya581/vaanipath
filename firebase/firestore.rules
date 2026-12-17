@@ -11,30 +11,8 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isOwner(userId);
-      allow create: if isOwner(userId)
-        && request.resource.data.userId == userId
-        && request.resource.data.role == 'student'
-        && request.resource.data.keys().hasOnly([
-          'userId',
-          'name',
-          'role',
-          'preferredLanguage',
-          'class',
-          'createdAt'
-        ]);
-      allow update: if isOwner(userId)
-        && request.resource.data.role == resource.data.role
-        && request.resource.data.userId == resource.data.userId
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.keys().hasOnly([
-          'userId',
-          'name',
-          'role',
-          'preferredLanguage',
-          'class',
-          'createdAt'
-        ]);
-      allow delete: if false;
+      // All profile creation and updates go through authenticated backend handlers.
+      allow write: if false;
     }
 
     match /chapters/{chapterId} {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { bearer } from './sessionHelper.js';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env.js';
@@ -23,10 +25,10 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
 
     const app = createApp(config, { geminiService });
 
-    const validWebm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x00]);
+    const validWebm = readFileSync(new URL('./fixtures/tone.webm', import.meta.url));
     const hinglishRes = await request(app)
       .post('/api/speech/transcribe')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('language', 'hinglish')
       .attach('audio', validWebm, {
         filename: 'voice.webm',
@@ -39,7 +41,7 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
 
     const tamilRes = await request(app)
       .post('/api/speech/transcribe')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('language', 'ta')
       .attach('audio', validWebm, {
         filename: 'voice.webm',
@@ -55,7 +57,7 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
     const app = createApp(config);
     const res = await request(app)
       .post('/api/speech/transcribe')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('language', 'en')
       .attach('audio', Buffer.from('not-real-audio'), {
         filename: 'voice.webm',
@@ -70,7 +72,7 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
     const app = createApp(config);
     const res = await request(app)
       .post('/api/speech/transcribe')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(app, 'student'))
       .field('language', 'es')
       .attach('audio', Buffer.from('fake-audio'), {
         filename: 'voice.webm',
@@ -95,7 +97,7 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
     const appOk = createApp(config, { geminiService: geminiOk });
     const resOk = await request(appOk)
       .post('/api/tts')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(appOk, 'student'))
       .send({ text: 'Plants make food using sunlight.', language: 'en' });
 
     expect(resOk.status).toBe(200);
@@ -120,7 +122,7 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
     const appFallback = createApp(config, { geminiService: geminiFallback });
     const resFallback = await request(appFallback)
       .post('/api/tts')
-      .set('Authorization', 'Bearer demo:student:s1')
+      .set('Authorization', await bearer(appFallback, 'student'))
       .send({ text: 'Plants apna khana banate hain.', language: 'hinglish' });
 
     expect(resFallback.status).toBe(200);
