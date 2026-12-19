@@ -1,160 +1,114 @@
-import { BookOpenCheck, LogOut, Menu, X } from 'lucide-react';
-import { startTransition, useState } from 'react';
+import { LogOut, Menu, X } from 'lucide-react';
+import { startTransition, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { LanguageSelector } from '../common/LanguageSelector';
 
-export function Navbar() {
-  const { user, logout } = useAuth();
+export function Navbar({ teacherDemo }: { teacherDemo?: () => void }) {
+  const { user, logout, loading } = useAuth();
   const { t } = useLanguage();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const handleLogout = () => {
-    // Match BrowserRouter's transition so the auth guard cannot redirect first.
+  const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+  function signOut() {
     startTransition(() => {
       void logout();
-      setMenuOpen(false);
+      close();
       navigate('/', { replace: true });
     });
-  };
-
-  const navLinkClass = (path: string) =>
-    `inline-flex items-center min-h-11 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
-      location.pathname === path ? 'bg-teal-dark text-white' : 'text-slate-100 hover:bg-white/10'
-    }`;
-
+  }
+  function link(path: string, label: string) {
+    return (
+      <Link to={path} onClick={close} aria-current={pathname === path ? 'page' : undefined}>
+        {t(label)}
+      </Link>
+    );
+  }
   return (
-    <header className="bg-navy text-white border-b border-navy-light">
-      <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center gap-2 text-lg font-extrabold tracking-tight text-white"
-        >
-          <span className="p-1.5 rounded-lg bg-soft-yellow text-navy">
-            <BookOpenCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span>{t('appName')}</span>
+    <header
+      className="site-header"
+      onKeyDown={(e) => {
+        if (open && e.key === 'Escape') {
+          close();
+          menuButton.current?.focus();
+        }
+      }}
+    >
+      <div className="masthead">
+        <Link to="/" onClick={close} className="wordmark">
+          <svg aria-hidden="true" viewBox="0 0 60 46" width="48" fill="currentColor">
+            <path d="M2 32Q17 32 29 44Q16 38 0 39ZM58 32Q43 32 31 44Q44 38 60 39Z" />
+            <path
+              fill="var(--color-teal-dark)"
+              d="M6 21Q23 23 29 41Q20 31 4 29ZM54 21Q37 23 31 41Q40 31 56 29Z"
+            />
+            <path
+              stroke="#efa600"
+              strokeWidth="4.6"
+              strokeLinecap="round"
+              d="M16 13v4m7-10v14m7-18v24m7-18v12m7-8v4"
+            />
+          </svg>
+          {t('appName')}
         </Link>
-
-        {/* Desktop Nav */}
-        <nav className="hidden lg:flex flex-wrap items-center gap-2" aria-label={t('nav.main')}>
-          <Link to="/" className={navLinkClass('/')}>
-            {t('nav.home')}
-          </Link>
-          {user && user.role === 'student' && (
+        <button
+          ref={menuButton}
+          type="button"
+          className="order-2 lg:hidden grid place-items-center"
+          aria-controls="site-nav"
+          aria-expanded={open}
+          aria-label={t('nav.toggle')}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+        <nav
+          id="site-nav"
+          className={open ? 'site-links expanded' : 'site-links'}
+          aria-label={t('nav.main')}
+        >
+          {pathname === '/' ? (
+            <a href="#lesson" onClick={close}>
+              {t('landing.cycleTitle')}
+            </a>
+          ) : (
+            link('/', 'nav.home')
+          )}
+          {user?.role === 'student' && (
             <>
-              <Link to="/dashboard" className={navLinkClass('/dashboard')}>
-                {t('nav.dashboard')}
-              </Link>
-              <Link to="/solve" className={navLinkClass('/solve')}>
-                {t('nav.askDoubt')}
-              </Link>
+              {link('/dashboard', 'nav.dashboard')}
+              {link('/solve', 'nav.askDoubt')}
             </>
           )}
-          {user && user.role === 'teacher' && (
-            <Link to="/teacher" className={navLinkClass('/teacher')}>
-              {t('nav.teacher')}
-            </Link>
-          )}
-        </nav>
-
-        <div className="hidden lg:flex flex-wrap items-center gap-3">
-          <LanguageSelector compact />
-          {user ? (
+          {user?.role === 'teacher' && link('/teacher', 'nav.teacher')}
+          {teacherDemo && (
             <button
               type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 min-h-11 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-semibold text-white transition-colors"
+              disabled={loading}
+              onClick={() => {
+                close();
+                teacherDemo();
+              }}
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span>{t('nav.logout')}</span>
+              {t('landing.ctaDemoTeacher')}
+            </button>
+          )}
+          {user ? (
+            <button className="account" type="button" onClick={signOut}>
+              <LogOut size={17} />
+              {t('nav.logout')}
             </button>
           ) : (
-            <Link
-              to="/auth"
-              className="inline-flex items-center min-h-11 px-4 py-1.5 rounded-lg bg-soft-yellow text-navy hover:bg-soft-yellow-dark text-sm font-bold transition-colors"
-            >
+            <Link className="account" to="/auth" onClick={close}>
               {t('nav.login')}
             </Link>
           )}
-        </div>
-
-        {/* Mobile menu button */}
-        <button
-          type="button"
-          className="lg:hidden p-2 rounded-lg text-white hover:bg-white/10 min-h-11 min-w-11 inline-flex items-center justify-center"
-          aria-expanded={menuOpen}
-          aria-label={t('nav.toggle')}
-          onClick={() => setMenuOpen((prev) => !prev)}
-        >
-          {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
-      </div>
-
-      {/* Mobile Drawer */}
-      {menuOpen && (
-        <nav
-          aria-label={t('nav.main')}
-          className="lg:hidden px-4 pb-4 space-y-3 border-t border-white/10 pt-3"
-        >
-          <div className="flex flex-col gap-1">
-            <Link to="/" onClick={() => setMenuOpen(false)} className={navLinkClass('/')}>
-              {t('nav.home')}
-            </Link>
-            {user && user.role === 'student' && (
-              <>
-                <Link
-                  to="/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className={navLinkClass('/dashboard')}
-                >
-                  {t('nav.dashboard')}
-                </Link>
-                <Link
-                  to="/solve"
-                  onClick={() => setMenuOpen(false)}
-                  className={navLinkClass('/solve')}
-                >
-                  {t('nav.askDoubt')}
-                </Link>
-              </>
-            )}
-            {user && user.role === 'teacher' && (
-              <Link
-                to="/teacher"
-                onClick={() => setMenuOpen(false)}
-                className={navLinkClass('/teacher')}
-              >
-                {t('nav.teacher')}
-              </Link>
-            )}
-          </div>
-          <LanguageSelector />
-          <div>
-            {user ? (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-semibold text-white"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>{t('nav.logout')}</span>
-              </button>
-            ) : (
-              <Link
-                to="/auth"
-                onClick={() => setMenuOpen(false)}
-                className="w-full inline-flex items-center justify-center min-h-11 px-4 py-2 rounded-lg bg-soft-yellow text-navy text-sm font-bold"
-              >
-                {t('nav.login')}
-              </Link>
-            )}
-          </div>
         </nav>
-      )}
+        <LanguageSelector />
+      </div>
     </header>
   );
 }

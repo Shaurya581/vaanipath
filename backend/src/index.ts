@@ -1,3 +1,4 @@
+import { createNoteReader } from './services/noteReader.js';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import { fileURLToPath } from 'node:url';
@@ -11,14 +12,21 @@ import { createDoubtsRouter } from './routes/doubts.js';
 import { createHealthRouter } from './routes/health.js';
 import { createQuizzesRouter } from './routes/quizzes.js';
 import { createSpeechRouter } from './routes/speech.js';
+import { createStudySessionsRouter } from './routes/studySessions.js';
 import { createTeacherRouter } from './routes/teacher.js';
 import { createTtsRouter } from './routes/tts.js';
 import { createDemoStore } from './services/demoStore.js';
 import { createFirestoreService } from './services/firestoreService.js';
 import { createGeminiService, type GeminiService } from './services/geminiService.js';
+import { installedVoice } from './services/localVoice.js';
+import { createSampleAi, withNaturalVoice } from './services/sampleAi.js';
+import { createStudySessionStore } from './services/studySessionStore.js';
+import { createStudyQuestionSolver, type StudyQuestionSolver } from './services/studyQuestionSolver.js';
 
 export interface AppOverrides {
   geminiService?: GeminiService;
+  studyQuestionSolver?: StudyQuestionSolver;
+  sampleAnswers?: boolean;
 }
 
 export function createApp(config: AppConfig = env, overrides: AppOverrides = {}): Express {
@@ -26,7 +34,9 @@ export function createApp(config: AppConfig = env, overrides: AppOverrides = {})
   const firebase = initFirebase(config);
   const demoStore = createDemoStore();
   const firestoreService = createFirestoreService(firebase.db, demoStore);
+  const studySessionStore = createStudySessionStore();
   const geminiService = overrides.geminiService ?? createGeminiService(config);
+  const studyQuestionSolver = overrides.studyQuestionSolver ?? createStudyQuestionSolver(config);
   const requireAuth = createAuthMiddleware({
     config,
     firestoreService,
@@ -49,11 +59,27 @@ export function createApp(config: AppConfig = env, overrides: AppOverrides = {})
   app.use(express.json({ limit: '32kb' }));
   const requireAi = aiGuard(requireAuth);
 
-  app.use('/api/health', createHealthRouter(config));
+  app.use('/api/health', createHealthRouter(config, overrides.sampleAnswers));
   app.use('/api/auth', createAuthRouter({ config, firestoreService, requireAuth }));
   app.use(
     '/api/doubts',
-    createDoubtsRouter({ requireAuth, requireAi, geminiService, firestoreService })
+    createDoubtsRouter({
+      readNotes: createNoteReader(config),
+      requireAuth,
+      requireAi,
+      geminiService,
+      firestoreService,
+    })
+  );
+  app.use(
+    '/api/study-sessions',
+    createStudySessionsRouter({
+      requireAuth,
+      requireAi,
+      store: studySessionStore,
+      studyQuestionSolver,
+      firestoreService,
+    })
   );
   app.use('/api/speech', createSpeechRouter({ requireAuth: requireAi, geminiService }));
   app.use('/api/tts', createTtsRouter({ requireAuth: requireAi, geminiService }));
@@ -69,11 +95,23 @@ export function createApp(config: AppConfig = env, overrides: AppOverrides = {})
   return app;
 }
 
+// What the server runs. Unless Gemini is chosen, the key is dropped so nothing can reach it.
+export function createConfiguredApp(config: AppConfig = env): Express {
+  const voice = config.nodeEnv === 'development' ? installedVoice() : null;
+  if (config.aiMode === 'gemini')
+    return createApp(
+      config,
+      voice ? { geminiService: withNaturalVoice(createGeminiService(config), voice) } : {}
+    );
+  const offline = { ...config, geminiApiKey: '', geminiConfigured: false };
+  return createApp(offline, createSampleAi(createNoteReader(offline), voice));
+}
+
 const isEntrypoint = process.argv[1] === fileURLToPath(import.meta.url);
 if (isEntrypoint) {
-  const app = createApp();
+  const app = createConfiguredApp();
   const server = app.listen(env.port, () => {
-    console.log(`VaaniPath backend listening on http://localhost:${env.port}`);
+    console.log(`VaaniPath backend listening on http://localhost:${env.port} (answers: ${env.aiMode})`);
   });
   server.headersTimeout = 10_000;
   server.requestTimeout = 30_000;

@@ -130,3 +130,53 @@ describe('POST /api/speech/transcribe & POST /api/tts', () => {
     expect(resFallback.body.audioBase64).toBeNull();
   });
 });
+
+it('distinguishes missing AI configuration from corrupt recordings across student services', async () => {
+  const app = createApp(loadEnv({ NODE_ENV: 'test' }));
+  const auth = await bearer(app);
+  const lang = 'en';
+  const requests = [
+    request(app)
+      .post('/api/speech/transcribe')
+      .set('Authorization', auth)
+      .field('language', lang)
+      .attach('audio', readFileSync(new URL('./fixtures/tone.webm', import.meta.url)), 'clip.webm'),
+    request(app)
+      .post('/api/doubts/solve')
+      .set('Authorization', auth)
+      .field('language', lang)
+      .field('questionText', 'How do leaves make food?')
+      .field('chapterId', 'class7-science-ch1')
+      .attach('image', readFileSync(new URL('./fixtures/page.jpg', import.meta.url)), 'page.jpg'),
+    request(app)
+      .post('/api/quizzes/generate')
+      .set('Authorization', auth)
+      .send({ chapterId: 'class7-science-ch1', language: lang }),
+  ];
+  for (const result of await Promise.all(requests)) {
+    expect(result.status).toBe(503);
+    expect(result.body.code).toBe('AI_NOT_CONFIGURED');
+    expect(JSON.stringify(result.body)).not.toContain('GEMINI_API_KEY');
+  }
+});
+
+it('distinguishes a silent microphone from a provider outage without uploading silence', async () => {
+  const { pcmToWav } = await import('../services/pcmToWav.js');
+  const transcribeAudio = vi.fn();
+  const app = createApp(loadEnv({ NODE_ENV: 'test' }), {
+    geminiService: {
+      transcribeAudio,
+      generateQuiz: vi.fn(),
+      synthesizeSpeech: vi.fn(),
+      solveDoubt: vi.fn(),
+    },
+  });
+  const response = await request(app)
+    .post('/api/speech/transcribe')
+    .set('Authorization', await bearer(app))
+    .field('language', 'en')
+    .attach('audio', pcmToWav(Buffer.alloc(32000), 16000), 'silent.wav');
+  expect(response.status).toBe(422);
+  expect(response.body.code).toBe('NO_AUDIO');
+  expect(transcribeAudio).not.toHaveBeenCalled();
+});

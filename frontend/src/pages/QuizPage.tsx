@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, XCircle, Trophy, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, XCircle, Trophy, ArrowLeft, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { PageShell } from '../components/layout/PageShell';
@@ -68,7 +68,6 @@ function Attempt({ quizId }: { quizId?: string }) {
       setBusy(false);
     }
   }
-  const restart = <StartQuiz label="quiz.newQuiz" />;
   const locale = LANGUAGES.find((l) => l.code === quiz?.language);
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -80,11 +79,11 @@ function Attempt({ quizId }: { quizId?: string }) {
       {!quiz || quiz.quizId !== quizId || closed ? (
         <section className="study-panel space-y-4">
           <p role="alert">{t(error || 'quiz.missing')}</p>
-          {restart}
+          <StartQuiz label="quiz.newQuiz" />
         </section>
       ) : (
         <>
-          <section className="bg-navy text-white rounded-2xl p-5 sm:p-7">
+          <section className="bg-navy text-white rounded-xl p-5 sm:p-7">
             {result ? (
               <div className="flex items-center gap-4">
                 <Trophy className="size-10 text-soft-yellow shrink-0" />
@@ -220,7 +219,12 @@ function Attempt({ quizId }: { quizId?: string }) {
               </button>
             )}
           </form>
-          {result && restart}
+          {result && (
+            <Link className="study-outline w-full" to="/solve">
+              <Plus />
+              {t('answer.askAnother')}
+            </Link>
+          )}
         </>
       )}
     </div>

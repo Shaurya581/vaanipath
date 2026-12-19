@@ -59,7 +59,7 @@ it('never shares question history or demo questions with a demo teacher', async 
   await request(app)
     .post('/api/doubts/solve')
     .set('Authorization', student)
-    .send({ language: 'en', questionText: 'private@example.test' })
+    .send({ language: 'en', questionText: 'private@example.test', chapterId: 'class7-science-ch1' })
     .expect(200);
   const other = await request(app)
     .get('/api/doubts/history')

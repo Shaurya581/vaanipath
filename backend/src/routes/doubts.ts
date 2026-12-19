@@ -1,3 +1,4 @@
+import type { createNoteReader } from '../services/noteReader.js';
 import { sendError, providerFailure } from '../middleware/errorHandler.js';
 import { Router, type RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -11,10 +12,11 @@ import type { GeminiService } from '../services/geminiService.js';
 const SolveDoubtBodySchema = z.object({
   questionText: z.string().trim().min(1, 'Question text is required').max(1000),
   language: z.enum(['en', 'hi', 'hinglish', 'ta']),
-  chapterId: z.literal('class7-science-ch1').default('class7-science-ch1'),
+  chapterId: z.literal('class7-science-ch1').optional(),
 });
 
 interface DoubtsRouterDeps {
+  readNotes: ReturnType<typeof createNoteReader>;
   requireAuth: RequestHandler;
   requireAi: RequestHandler;
   geminiService: GeminiService;
@@ -22,12 +24,34 @@ interface DoubtsRouterDeps {
 }
 
 export function createDoubtsRouter({
+  readNotes,
   requireAuth,
   requireAi,
   geminiService,
   firestoreService,
 }: DoubtsRouterDeps): Router {
   const router = Router();
+
+  router.post(
+    '/read',
+    requireAi,
+    (req: AuthenticatedRequest, res, next) => {
+      if (req.user?.role !== 'student') return sendError(res, 403, 'Student access required');
+      next();
+    },
+    imageUpload.single('image'),
+    asyncHandler(async (req, res) => {
+      if (!req.file) return sendError(res, 400, 'Image required');
+      await validateImage(req.file);
+      try {
+        const result = await readNotes(req.file.buffer);
+        if (!result) return sendError(res, 503, 'Reader unavailable');
+        res.json(result);
+      } catch (error) {
+        providerFailure(res, error);
+      }
+    })
+  );
 
   router.post(
     '/solve',
@@ -42,6 +66,14 @@ export function createDoubtsRouter({
       }
 
       const { questionText, language, chapterId } = parsed.data;
+      if (!chapterId) {
+        sendError(res, 400, 'Add material in a study session before asking a question.');
+        return;
+      }
+      if (!req.user!.isDemo) {
+        sendError(res, 403, 'The sample chapter is available in demo mode only.');
+        return;
+      }
       const chapter = await firestoreService.getChapter(chapterId, Boolean(req.user!.isDemo));
       if (!chapter) {
         sendError(res, 404, `Chapter not found: ${chapterId}`);

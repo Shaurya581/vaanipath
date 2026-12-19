@@ -34,6 +34,11 @@ export function createSpeechRouter({ requireAuth, geminiService }: SpeechRouterD
       }
 
       const recording = await validateAudio(req.file);
+      // validateAudio returns our canonical 44-byte WAV header followed by mono PCM16.
+      // Reject only digital silence. Quiet speech must not be removed by a volume threshold.
+      if (!recording.audioBuffer.subarray(44).some((byte) => byte !== 0)) {
+        return sendError(res, 422, 'No audio signal');
+      }
       try {
         const result = await geminiService.transcribeAudio({
           ...recording,

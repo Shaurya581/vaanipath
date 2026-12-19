@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env.js';
 import { createGeminiService } from '../services/geminiService.js';
+import { InvalidQuizContent } from '../services/providerError.js';
 
 function setup(...outputs: Array<string | { data: string; mimeType: string }>) {
   const requests: Request[] = [];
@@ -43,6 +44,39 @@ describe('Gemini SDK requests', () => {
     expect((await requests[1].json()).generationConfig.responseModalities).toEqual(['AUDIO']);
   });
 
+  it('uses each language voice mapping in the generated TTS request', async () => {
+    const requests: Request[] = [];
+    const wav = 'UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAAAAAEA';
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      requests.push(new Request(url, init));
+      return Response.json({
+        candidates: [{
+          finishReason: 'STOP',
+          content: { role: 'model', parts: [{ inlineData: { data: wav, mimeType: 'audio/wav' } }] },
+        }],
+      });
+    });
+    const config = loadEnv({
+      GEMINI_API_KEY: 'test-only',
+      GEMINI_TTS_VOICE_EN: 'VoiceEnglish',
+      GEMINI_TTS_VOICE_HI: 'VoiceHindi',
+      GEMINI_TTS_VOICE_HINGLISH: 'VoiceHinglish',
+      GEMINI_TTS_VOICE_TA: 'VoiceTamil',
+    });
+    const service = createGeminiService(config);
+
+    for (const [language, voiceName] of [
+      ['en', 'VoiceEnglish'],
+      ['hi', 'VoiceHindi'],
+      ['hinglish', 'VoiceHinglish'],
+      ['ta', 'VoiceTamil'],
+    ] as const) {
+      await service.synthesizeSpeech({ text: 'One complete sentence.', language });
+      const body = await requests.at(-1)?.json();
+      expect(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(voiceName);
+    }
+  });
+
   it('aborts a stalled provider request and returns a TTS fallback within 30s', async () => {
     vi.useFakeTimers();
     let aborted = false;
@@ -61,6 +95,20 @@ describe('Gemini SDK requests', () => {
     await vi.advanceTimersByTimeAsync(30_100);
     expect(aborted).toBe(true);
     await expect(result).resolves.toMatchObject({ fallbackRecommended: true, audioBase64: null });
+  });
+
+  it('returns a clear device-speech fallback when the TTS provider rate-limits a chunk', async () => {
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        Response.json({ error: { code: 429, message: 'quota exceeded' } }, { status: 429 }),
+    );
+    const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
+    await expect(service.synthesizeSpeech({ text: 'வணக்கம்', language: 'ta' })).resolves.toMatchObject({
+      fallbackRecommended: true,
+      audioBase64: null,
+      reason: expect.stringContaining('rate-limited'),
+    });
   });
 });
 
@@ -128,6 +176,38 @@ describe('speech recognition', () => {
 
 describe('speech output', () => {
   const wav = 'UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQQAAAAAAAEA';
+
+  it.each(['en', 'hi', 'hinglish', 'ta'] as const)(
+    'splits long %s answers without losing text and merges every complete audio chunk',
+    async (language) => {
+    const sentence = {
+      en: 'Here is one complete explanation with its important details. ',
+      hi: 'हर चरण को ध्यान से समझें और उसके सभी महत्वपूर्ण विवरण देखें। ',
+      hinglish: 'Har step ko dhyaan se samjhein aur uski important details dekhein. ',
+      ta: 'ஒவ்வொரு படியையும் கவனமாகப் புரிந்து அதன் முக்கிய விவரங்களையும் பாருங்கள். ',
+    }[language];
+    const text = sentence.repeat(60);
+    const { service, requests } = setup(...Array.from({ length: 3 }, () => ({
+      data: wav,
+      mimeType: 'audio/wav',
+    })));
+
+    const result = await service.synthesizeSpeech({ text, language });
+    expect(result.fallbackRecommended).toBe(false);
+    expect(requests.length).toBeGreaterThan(1);
+    const submitted = await Promise.all(requests.map(async (request) => {
+      const body = await request.json();
+      return body.contents[0].parts[0].text as string;
+    }));
+    expect(submitted.join('').replace(/\s+/gu, ' ').trim()).toBe(
+      text.replace(/\s+/gu, ' ').trim(),
+    );
+    const merged = Buffer.from(result.audioBase64!, 'base64');
+    expect(merged.subarray(0, 4).toString()).toBe('RIFF');
+    expect(merged.readUInt32LE(40)).toBe(requests.length * 4);
+    expect(merged.length).toBe(44 + requests.length * 4);
+    },
+  );
 
   it.each([
     ['en', 'Green', 'English'],
@@ -315,9 +395,35 @@ describe('section evidence and availability', () => {
       textbookReference: 'Uploaded textbook photo',
     });
     const check = (await requests[1].json()).contents[0].parts;
-    expect(check[0].text).not.toContain(visible);
+    expect(check[0].text).toContain('"imageEvidence":"Solar energy"');
     expect(check[0].text).not.toContain(chapterText);
     expect(check[1].inlineData).toEqual({ data: 'Zml4dHVyZQ==', mimeType: 'image/png' });
+  });
+  it('asks the photo proof pass for a short supporting excerpt and keeps its strict checks', async () => {
+    const visible = 'Chlorophyll helps leaves capture sunlight energy';
+    const { service, requests } = setup(
+      JSON.stringify({
+        ...result,
+        textbookReference: null,
+        chapterEvidence: null,
+        imageEvidence: visible,
+      }),
+      proof('Chlorophyll helps leaves capture sunlight energy')
+    );
+
+    const answer = await service.solveDoubt(photo);
+    const answerPrompt = (await requests[0].json()).contents[0].parts[0].text as string;
+    const proofPrompt = (await requests[1].json()).contents[0].parts[0].text as string;
+
+    expect(answer).toMatchObject({
+      isAvailableInText: true,
+      textbookReference: 'Uploaded textbook photo',
+    });
+    expect(answerPrompt).toContain('at most 12 words');
+    expect(proofPrompt).toContain('Do not transcribe the full page');
+    expect(proofPrompt).toContain('at most 12 words');
+    expect(proofPrompt).toContain('supports every factual claim');
+    expect(proofPrompt).toContain(`"imageEvidence":"${visible}"`);
   });
   it.each([
     [null, proof(visible), null],
@@ -373,5 +479,21 @@ describe('generated quiz evidence', () => {
       JSON.stringify({ questions: [{ ...questions[0], ...changes }, ...questions.slice(1)] })
     );
     await expect(service.generateQuiz(input)).rejects.toThrow();
+  });
+  it('still rejects a concept label quoted as evidence and names the failed rule', async () => {
+    const { service } = setup(
+      JSON.stringify({
+        questions: [{ ...questions[0], chapterEvidence: 'चाल (Speed)' }, ...questions.slice(1)],
+      })
+    );
+    const failure = await service
+      .generateQuiz({ ...input, chapterText: input.chapterText + '\nचाल (Speed)' })
+      .catch((error) => error);
+    expect(failure).toBeInstanceOf(InvalidQuizContent);
+    expect(failure.rule).toBe('evidence');
+  });
+  it('reports malformed quiz JSON as invalid content', async () => {
+    const { service } = setup('{"questions": [');
+    await expect(service.generateQuiz(input)).rejects.toBeInstanceOf(InvalidQuizContent);
   });
 });

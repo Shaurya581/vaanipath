@@ -1,0 +1,5 @@
+#!/bin/sh
+# Staged blobs only. Adapted from pre-commit/pre-commit-hooks detect_private_key.py.
+set -eu
+git diff --cached --check
+git diff --cached --name-only --diff-filter=ACMRT -z | node .githooks/check-staged.mjs

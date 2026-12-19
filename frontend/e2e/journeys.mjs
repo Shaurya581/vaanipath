@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { createApp } from '../../backend/dist/index.js';
@@ -11,13 +11,20 @@ const express = createRequire(new URL('../../backend/package.json', import.meta.
 const tone = readFileSync('../backend/src/__tests__/fixtures/tone.wav').toString('base64');
 const evidence = 'Leaves are the food factories of plants.';
 const fixtures = {
-  en: ['How do leaves make food', 'Leaves use sunlight.', 'Chlorophyll'],
+  en: ['How do leaves make food', 'Leaves use sunlight to make food.', 'Chlorophyll'],
   hi: ['पत्तियाँ भोजन कैसे बनाती हैं', 'पत्तियाँ सूर्य के प्रकाश का उपयोग करती हैं।', 'क्लोरोफिल'],
   hinglish: ['Leaves food kaise banati hain', 'Leaves sunlight use karti hain.', 'Chlorophyll'],
   ta: ['இலைகள் எப்படி உணவு தயாரிக்கின்றன', 'இலைகள் சூரிய ஒளியைப் பயன்படுத்துகின்றன.', 'பச்சையம்'],
 };
 function offlineGemini(language) {
   const [transcript, answer, topic] = fixtures[language];
+  const languageInstruction = { en: 'English', hi: 'हिंदी', hinglish: 'Hinglish', ta: 'தமிழில்' }[language];
+  const summaries = {
+    en: 'This material explains how plants use light.',
+    hi: 'यह सामग्री बताती है कि पौधे प्रकाश का उपयोग कैसे करते हैं।',
+    hinglish: 'Yeh material batata hai ki plants light ka use kaise karte hain.',
+    ta: 'இந்த உள்ளடக்கம் தாவரங்கள் ஒளியை எவ்வாறு பயன்படுத்துகின்றன என்பதை விளக்குகிறது.',
+  };
   const calls = [];
   const expected = { en: 'English', hi: 'Hindi', hinglish: 'Hinglish', ta: 'Tamil' }[language];
   function verifyLanguage(text) {
@@ -28,7 +35,11 @@ function offlineGemini(language) {
     const body = JSON.parse(init.body);
     const [prompt, media] = body.contents[0].parts;
     let output;
-    if (media?.inlineData.mimeType === 'audio/wav') {
+    if (prompt.text.startsWith('Summarize the selected educational resources')) {
+      assert(prompt.text.includes(languageInstruction));
+      calls.push('summary');
+      output = { summary: summaries[language], subject: 'Biology', topic: 'Photosynthesis' };
+    } else if (media?.inlineData.mimeType === 'audio/wav') {
       verifyLanguage(prompt.text);
       calls.push('STT');
       assert(Buffer.from(media.inlineData.data, 'base64').length > 44);
@@ -36,7 +47,24 @@ function offlineGemini(language) {
     } else if (media?.inlineData.mimeType === 'image/png') {
       if (prompt.text.startsWith('Independently')) {
         calls.push('verify');
-        output = { observed: evidence, supported: true };
+        output = { verified: true, observedQuote: evidence, pageNumber: null };
+      } else if (prompt.text.includes('Student question:')) {
+        assert(prompt.text.includes(languageInstruction));
+        calls.push('study');
+        assert(prompt.text.includes(transcript + '?'));
+        const resourceId = prompt.text.match(/"resourceId":"([^"]+)"/)?.[1];
+        assert(resourceId);
+        output = {
+          directAnswer: answer,
+          stepByStepExplanation: [answer],
+          importantConcepts: [topic],
+          evidenceStatus: 'supported',
+          sourceResourceId: resourceId,
+          evidenceQuote: evidence,
+          pageNumber: null,
+          section: null,
+          outsideMaterialExplanation: null,
+        };
       } else {
         verifyLanguage(prompt.text.split('Language rule: ')[1]);
         calls.push('photo');
@@ -66,7 +94,7 @@ function offlineGemini(language) {
           options: [topic, 'CO₂', 'O₂', 'H₂O'],
           correctIndex: i,
           explanation: answer,
-          chapterEvidence: evidence,
+          chapterEvidence: answer,
         })),
       };
     }
@@ -107,7 +135,7 @@ async function run(browser, language, width) {
     await page.locator('main h1').waitFor();
   };
   page.setDefaultTimeout(6000);
-  page.on('pageerror', (e) => errors.push(e.name));
+  page.on('pageerror', (e) => errors.push(e.message));
   page.on('response', (res) => {
     if (res.url().startsWith(base + '/api/') && !res.ok()) errors.push(res.status());
   });
@@ -122,6 +150,23 @@ async function run(browser, language, width) {
     );
     await page.addInitScript((lang) => {
       localStorage.setItem('vaanipath_language', lang);
+      window.demoSpeechUtterances = [];
+      Object.defineProperty(window, 'speechSynthesis', {
+        configurable: true,
+        value: {
+          paused: false,
+          getVoices: () => [],
+          speak: (utterance) => {
+            window.demoSpeechUtterances.push({ text: utterance.text, lang: utterance.lang });
+            setTimeout(() => {
+              utterance.onend?.();
+            }, 0);
+          },
+          pause() {},
+          resume() {},
+          cancel() {},
+        },
+      });
       navigator.mediaDevices.getUserMedia = async () => {
         const ctx = new AudioContext();
         const osc = ctx.createOscillator();
@@ -143,6 +188,24 @@ async function run(browser, language, width) {
         return play.call(this);
       };
     }, language);
+    await go('/');
+    await page.getByText(d.landing.explanation, { exact: true }).waitFor();
+    assert.doesNotMatch(await page.locator('main').innerText(), /NCERT|Class 7|कक्षा 7|வகுப்பு 7/);
+    assert.doesNotMatch(
+      await page.locator('main').innerText(),
+      /Photosynthesis|प्रकाश संश्लेषण|ஒளிச்சேர்க்கை/i,
+    );
+    // The homepage plays a shipped recording. It never falls back to a device voice.
+    const demoPlay = page.locator('#lesson').getByRole('button');
+    if (existsSync('dist/audio/landing-demo/' + language + '.wav')) {
+      await demoPlay.click();
+      await page.waitForFunction(() => window.played, undefined, { timeout: 60_000 });
+      await page.evaluate(() => { window.played = false; });
+    } else {
+      assert.equal(await demoPlay.isDisabled(), true);
+      await page.getByText(d.landing.audioUnavailable, { exact: true }).waitFor();
+    }
+    assert.deepEqual(await page.evaluate(() => window.demoSpeechUtterances), []);
     await go('/auth');
     assert.equal((await page.evaluate(async () => (await fetch('/api/health')).json())).ok, true);
     await click(d.auth.demoStudent);
@@ -174,11 +237,19 @@ async function run(browser, language, width) {
     await page.getByText(d.doubtSolver.micStop).waitFor();
     await page.waitForTimeout(1250);
     await click(d.doubtSolver.micStop);
+    const preview = page.getByLabel(d.mic.preview);
+    await preview.waitFor();
+    await preview.evaluate((audio) => audio.play());
+    await page.waitForFunction(() => window.played);
+    assert.deepEqual(calls, ['summary']);
+    await page.evaluate(()=>{ window.played=false; });
+    await layout();
+    await click(d.mic.send);
     await page.waitForFunction(
-      (value) => document.querySelector('textarea')?.value === value,
+      (value) => document.querySelector('#question')?.value === value,
       transcript
     );
-    await page.locator('textarea').fill(transcript + '?');
+    await page.locator('#question').fill(transcript + '?');
     await layout();
     await click(d.doubtSolver.submitBtn);
     await page.getByText(answer, { exact: true }).first().waitFor();
@@ -199,7 +270,7 @@ async function run(browser, language, width) {
     await page.getByText(d.quiz.scoreTitle).waitFor();
     await page.getByText('2 / 3', { exact: true }).waitFor();
     await layout();
-    assert.deepEqual(calls, ['STT', 'photo', 'verify', 'TTS', 'quiz']);
+    assert.deepEqual(calls, ['summary', 'STT', 'study', 'verify', 'TTS', 'quiz']);
     await page.reload();
     await page.getByText(d.quiz.missing).waitFor();
     await go('/teacher');
@@ -219,7 +290,7 @@ async function run(browser, language, width) {
     console.log(
       language,
       width,
-      'student, playback, quiz, reload, authorization and teacher passed'
+      'homepage demo, student, playback, quiz, reload, authorization and teacher passed'
     );
   } finally {
     await page.close();

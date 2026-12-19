@@ -12,13 +12,20 @@ export function AudioPlayer({ text, language }: { text: string; language: Langua
   const [notice, setNotice] = useState('');
   const player = useRef<{ stop: () => void; pause: () => void; resume: () => void } | null>(null);
   const serial = useRef(0);
-  const cached = useRef<string>();
+  const cached = useRef<{ key: string; url: string } | null>(null);
+  const cacheKey = language + '\u0000' + text;
   function reset() {
     serial.current++;
     player.current?.stop();
     player.current = null;
   }
-  useEffect(() => () => reset(), []);
+  useEffect(() => {
+    cached.current = null;
+    reset();
+    setPhase('idle');
+    setNotice('');
+    return reset;
+  }, [cacheKey]);
   async function play() {
     if (!token) return;
     reset();
@@ -47,14 +54,17 @@ export function AudioPlayer({ text, language }: { text: string; language: Langua
       }
     }
     try {
-      if (!cached.current) {
-        if (text.length > 4000) return fallback();
+      if (!cached.current || cached.current.key !== cacheKey) {
         const result = await apiClient.synthesizeSpeech(token, text, language);
         if (id !== serial.current) return;
         if (result.fallbackRecommended) return fallback();
-        cached.current = 'data:' + result.mimeType + ';base64,' + result.audioBase64;
+        cached.current = {
+          key: cacheKey,
+          url: 'data:' + result.mimeType + ';base64,' + result.audioBase64,
+        };
       }
-      const audio = new Audio(cached.current);
+      if (cached.current.key !== cacheKey) return;
+      const audio = new Audio(cached.current.url);
       audio.onended = end;
       audio.onerror = fallback;
       player.current = {

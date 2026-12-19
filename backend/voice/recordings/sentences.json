@@ -1,0 +1,46 @@
+{
+  "en": {
+    "Condensation is when water vapour cools high in the sky and turns into tiny droplets.": "en-0.wav",
+    "Clouds form when many tiny droplets gather around specks of dust.": "en-1.wav",
+    "Rain falls when the droplets join together and become too heavy to float.": "en-2.wav",
+    "Rainwater flows into rivers and seas, and the cycle begins again.": "en-3.wav",
+    "Water moves between the sea, the sky and the land in a loop called the water cycle.": "en-4.wav",
+    "The Sun heats water in seas, rivers and lakes.": "en-5.wav",
+    "Evaporation is when this warm water turns into an invisible gas called water vapour.": "en-6.wav",
+    "I could not find this in your material. Demo mode matches the words in your notes, so try asking with words that appear there.": "en-not-found.wav",
+    "Demo mode cannot read text in this file. Use the sample notes, a PDF with selectable text, or paste your notes.": "en-no-text.wav"
+  },
+  "hi": {
+    "संघनन में जलवाष्प आकाश में ठंडी होकर नन्ही बूंदों में बदल जाती है।": "hi-0.wav",
+    "बहुत सारी नन्ही बूंदें धूल के कणों पर जमा होती हैं, तब बादल बनते हैं।": "hi-1.wav",
+    "जब बूंदें मिलकर भारी हो जाती हैं, तब बारिश होती है।": "hi-2.wav",
+    "बारिश का पानी नदियों और समुद्र में पहुँचता है, और चक्र फिर शुरू हो जाता है।": "hi-3.wav",
+    "पानी समुद्र, आकाश और ज़मीन के बीच लगातार घूमता रहता है, इसे जल चक्र कहते हैं।": "hi-4.wav",
+    "सूरज समुद्र, नदियों और झीलों के पानी को गर्म करता है।": "hi-5.wav",
+    "वाष्पीकरण में गर्म पानी एक अदृश्य गैस बन जाता है, जिसे जलवाष्प कहते हैं।": "hi-6.wav",
+    "यह आपकी सामग्री में नहीं मिला। डेमो मोड आपके नोट्स के शब्द मिलाता है, इसलिए उन्हीं शब्दों में पूछकर देखें।": "hi-not-found.wav",
+    "डेमो मोड इस फ़ाइल का टेक्स्ट नहीं पढ़ सकता। नमूना नोट्स या टेक्स्ट वाली PDF इस्तेमाल करें, या अपने नोट्स पेस्ट करें।": "hi-no-text.wav"
+  },
+  "hinglish": {
+    "Condensation mein water vapour aasmaan mein thandi hokar chhoti boondon mein badal jaati hai.": "hinglish-0.wav",
+    "Bahut saari chhoti boondein dhool ke kanon par jama hoti hain, tab baadal bante hain.": "hinglish-1.wav",
+    "Jab boondein milkar bhaari ho jaati hain, tab baarish hoti hai.": "hinglish-2.wav",
+    "Baarish ka paani nadiyon aur samundar mein pahunchta hai, aur cycle phir shuru ho jaata hai.": "hinglish-3.wav",
+    "Paani samundar, aasmaan aur zameen ke beech lagataar ghoomta rehta hai, ise water cycle kehte hain.": "hinglish-4.wav",
+    "Suraj samundar, nadiyon aur jheelon ke paani ko garam karta hai.": "hinglish-5.wav",
+    "Evaporation mein garam paani ek invisible gas ban jaata hai, jise water vapour kehte hain.": "hinglish-6.wav",
+    "Yeh aapke material mein nahi mila. Demo mode aapke notes ke words match karta hai, isliye unhi words mein pooch kar dekhein.": "hinglish-not-found.wav",
+    "Demo mode is file ka text nahi padh sakta. Sample notes ya text wali PDF use karein, ya apne notes paste karein.": "hinglish-no-text.wav"
+  },
+  "ta": {
+    "ஒடுங்கலில் நீராவி வானத்தில் குளிர்ந்து சிறிய நீர்த்துளிகளாக மாறுகிறது.": "ta-0.wav",
+    "பல சிறிய நீர்த்துளிகள் தூசியின் மீது சேரும்போது மேகங்கள் உருவாகின்றன.": "ta-1.wav",
+    "நீர்த்துளிகள் ஒன்றிணைந்து கனமாகும்போது மழை பெய்கிறது.": "ta-2.wav",
+    "மழைநீர் ஆறுகளிலும் கடலிலும் சேர்கிறது; சுழற்சி மீண்டும் தொடங்குகிறது.": "ta-3.wav",
+    "நீர் கடல், வானம், நிலம் ஆகியவற்றுக்கு இடையே தொடர்ந்து சுழல்கிறது; இதுவே நீர் சுழற்சி.": "ta-4.wav",
+    "சூரியன் கடல், ஆறு, ஏரிகளில் உள்ள நீரைச் சூடாக்குகிறது.": "ta-5.wav",
+    "ஆவியாதலில் சூடான நீர் கண்ணுக்குத் தெரியாத நீராவியாக மாறுகிறது.": "ta-6.wav",
+    "இது உங்கள் உள்ளடக்கத்தில் கிடைக்கவில்லை. மாதிரி முறை உங்கள் குறிப்புகளில் உள்ள சொற்களைப் பொருத்துகிறது; அந்தச் சொற்களைப் பயன்படுத்திக் கேளுங்கள்.": "ta-not-found.wav",
+    "மாதிரி முறையால் இந்தக் கோப்பின் உரையைப் படிக்க முடியவில்லை. மாதிரிக் குறிப்புகள் அல்லது உரை உள்ள PDF-ஐப் பயன்படுத்துங்கள், அல்லது குறிப்புகளை ஒட்டுங்கள்.": "ta-no-text.wav"
+  }
+}

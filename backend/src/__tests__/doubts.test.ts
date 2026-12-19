@@ -81,6 +81,7 @@ describe('POST /api/doubts/solve & GET /api/doubts/history', () => {
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is photosynthesis?')
       .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1')
       .attach('image', Buffer.from('%PDF-1.4'), {
         filename: 'chapter.pdf',
         contentType: 'application/pdf',
@@ -101,6 +102,7 @@ describe('POST /api/doubts/solve & GET /api/doubts/history', () => {
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'Explain this diagram')
       .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1')
       .attach('image', oversized, {
         filename: 'huge.png',
         contentType: 'image/png',
@@ -119,9 +121,22 @@ describe('POST /api/doubts/solve & GET /api/doubts/history', () => {
       .post('/api/doubts/solve')
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'Bonjour')
-      .field('language', 'fr');
+      .field('language', 'fr')
+      .field('chapterId', 'class7-science-ch1');
 
     expect(res.status).toBe(400);
+    expect(geminiService.solveDoubt).not.toHaveBeenCalled();
+  });
+
+  it('does not silently use the seeded Class 7 sample for an unscoped question', async () => {
+    const geminiService = createMockGeminiService();
+    const app = createApp(config, { geminiService });
+    const response = await request(app)
+      .post('/api/doubts/solve')
+      .set('Authorization', await bearer(app, 'student'))
+      .field('questionText', 'What is photosynthesis?')
+      .field('language', 'en');
+    expect(response.status).toBe(400);
     expect(geminiService.solveDoubt).not.toHaveBeenCalled();
   });
 
@@ -166,7 +181,8 @@ describe('POST /api/doubts/solve & GET /api/doubts/history', () => {
       .post('/api/doubts/solve')
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'Who won the cricket match?')
-      .field('language', 'en');
+      .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1');
 
     expect(res.status).toBe(200);
     expect(res.body.aiResponse.isAvailableInText).toBe(false);
@@ -185,7 +201,8 @@ describe('POST /api/doubts/solve & GET /api/doubts/history', () => {
       .post('/api/doubts/solve')
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is stomata?')
-      .field('language', 'en');
+      .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1');
 
     expect(res.status).toBe(502);
     expect(res.body.error).toBeTruthy();

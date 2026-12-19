@@ -13,6 +13,22 @@ const questions = [0, 1, 2].map((i) => ({
   question: 'Prompt ' + i,
   options: ['Leaf', 'Root', 'Stem', 'Flower'] as [string, string, string, string],
 }));
+const groundedQuestion = {
+  questionId: 'grounded-q',
+  userId: demo('student').user.userId,
+  chapterId,
+  language: 'en' as const,
+  createdAt: new Date().toISOString(),
+  questionText: 'What does the uploaded material explain?',
+  textbookReference: 'notes.txt · Line 1',
+  aiResponse: {
+    directAnswer: 'The material explains the study topic.',
+    stepByStepExplanation: ['The cited line states this.'],
+    importantConcepts: ['Study topic'],
+    textbookReference: 'notes.txt · Line 1',
+    isAvailableInText: true,
+  },
+};
 const report: TeacherAnalytics = {
   totalQuestions: 27,
   chapterDistribution: [{ chapterId, chapterName: 'Science', count: 27 }],
@@ -33,7 +49,7 @@ function start(role: 'teacher' | 'student', path: string, language: LanguageCode
   sessionStorage.setItem('vaanipath_session', JSON.stringify(session));
   vi.spyOn(apiClient, 'health').mockResolvedValue({ ...health, ok: true });
   vi.spyOn(apiClient, 'getMe').mockResolvedValue(session);
-  vi.spyOn(apiClient, 'getDoubtHistory').mockResolvedValue({ questions: [] });
+  vi.spyOn(apiClient, 'getDoubtHistory').mockResolvedValue({ questions: [groundedQuestion] });
   vi.spyOn(apiClient, 'generateQuiz').mockResolvedValue({
     quizId: 'quiz_a',
     chapterId,
@@ -69,7 +85,7 @@ for (const { code } of LANGUAGES) {
     expect(options).toHaveLength(12);
     expect(apiClient.generateQuiz).toHaveBeenCalledWith(
       expect.any(Function),
-      expect.objectContaining({ language: code, chapterId })
+      expect.objectContaining({ language: code, questionId: groundedQuestion.questionId })
     );
     expect(screen.queryByText('Reason 0')).toBeNull();
     const submit = screen.getByRole('button', { name: t('quiz.submitBtn') });
@@ -83,6 +99,9 @@ for (const { code } of LANGUAGES) {
     expect(screen.getByText('2 / 3')).toBeVisible();
     for (let i = 0; i < 3; i++) expect(screen.getByText('Reason ' + i)).toBeVisible();
     expect(screen.getByText(t('quiz.incorrect'))).toBeVisible();
+    // The score page must lead somewhere useful, never to a button that cannot be pressed.
+    expect(screen.getByRole('link', { name: t('answer.askAnother') })).toHaveAttribute('href', '/solve');
+    expect(screen.queryByText(t('quiz.askFirst'))).toBeNull();
     expect(JSON.stringify([sessionStorage, localStorage, history.state])).not.toMatch(
       /correctIndex|Reason 0/
     );
@@ -114,7 +133,8 @@ it('redirects teachers away from student quizzes', async () => {
 });
 it('recovers safely from a missing attempt', async () => {
   start('student', '/quiz/quiz_missing');
-  await screen.findByText('Try Another Quiz');
+  expect(await screen.findByText(translate('en', 'quiz.askFirst'))).toBeVisible();
+  expect(screen.getByText(translate('en', 'quiz.askFirst')).closest('button')).toBeDisabled();
   expect(apiClient.generateQuiz).not.toHaveBeenCalled();
   expect(screen.queryByRole('radio')).toBeNull();
   expect(apiClient.submitQuiz).not.toHaveBeenCalled();

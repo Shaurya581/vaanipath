@@ -7,9 +7,15 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
+  // A key alone never enables Gemini. It must be chosen with AI_MODE=gemini.
+  AI_MODE: z.enum(['sample', 'gemini']).default('sample'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
   GEMINI_TTS_MODEL: z.string().default('gemini-3.8-flash-tts'),
+  GEMINI_TTS_VOICE_EN: z.string().trim().min(1).default('Kore'),
+  GEMINI_TTS_VOICE_HI: z.string().trim().min(1).default('Kore'),
+  GEMINI_TTS_VOICE_HINGLISH: z.string().trim().min(1).default('Kore'),
+  GEMINI_TTS_VOICE_TA: z.string().trim().min(1).default('Kore'),
   FIREBASE_USE_ADC: z.enum(['true', 'false']).default('false'),
   FIREBASE_PROJECT_ID: z.string().optional().default(''),
   FIREBASE_CLIENT_EMAIL: z.string().optional().default(''),
@@ -21,9 +27,11 @@ export interface AppConfig {
   port: number;
   nodeEnv: 'development' | 'test' | 'production';
   frontendOrigin: string;
+  aiMode: 'sample' | 'gemini';
   geminiApiKey: string;
   geminiModel: string;
   geminiTtsModel: string;
+  ttsVoices: Record<'en' | 'hi' | 'hinglish' | 'ta', string>;
   firebaseProjectId: string;
   firebaseUseAdc: boolean;
   firebaseClientEmail: string;
@@ -55,9 +63,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
     port: parsed.PORT,
     nodeEnv: parsed.NODE_ENV,
     frontendOrigin: parsed.FRONTEND_ORIGIN,
+    aiMode: parsed.AI_MODE,
     geminiApiKey,
     geminiModel: parsed.GEMINI_MODEL,
     geminiTtsModel: parsed.GEMINI_TTS_MODEL,
+    ttsVoices: {
+      en: parsed.GEMINI_TTS_VOICE_EN,
+      hi: parsed.GEMINI_TTS_VOICE_HI,
+      hinglish: parsed.GEMINI_TTS_VOICE_HINGLISH,
+      ta: parsed.GEMINI_TTS_VOICE_TA,
+    },
     firebaseUseAdc,
     firebaseProjectId,
     firebaseClientEmail,

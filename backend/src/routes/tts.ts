@@ -5,7 +5,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import type { GeminiService } from '../services/geminiService.js';
 
 const TtsBodySchema = z.object({
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().min(1).max(8_000),
   language: z.enum(['en', 'hi', 'hinglish', 'ta']),
 });
 

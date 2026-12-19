@@ -1,21 +1,25 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/noto-sans-devanagari';
+@import '@fontsource-variable/noto-sans-tamil';
 
 @theme {
-  --color-navy: #0F2A4A;
-  --color-navy-dark: #091B30;
-  --color-teal: #0D9488;
-  --color-teal-dark: #0F766E;
-  --color-teal-hover: #115E59;
-  --color-soft-yellow-dark: #EAB308;
-  --color-navy-light: #1E3A5F;
-  --color-warm-white: #FAF8F5;
-  --color-soft-yellow: #FACC15;
-  --color-soft-yellow-light: #FEF9C3;
-  --color-ink: #0F172A;
+  --color-navy: #091c30;
+  --color-navy-dark: #091b30;
+  --color-teal: #0d9488;
+  --color-teal-dark: #006b60;
+  --color-teal-hover: #115e59;
+  --color-soft-yellow-dark: #eab308;
+  --color-navy-light: #1e3a5f;
+  --color-warm-white: #fdfbf7;
+  --color-soft-yellow: #ffca32;
+  --color-soft-yellow-light: #fef9c3;
+  --color-ink: #0f172a;
   --color-muted: #475569;
-  --color-border: #E2E8F0;
+  --color-border: #dce4e2;
 
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Tamil", system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Tamil Variable', system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
@@ -31,7 +35,7 @@
 
   button,
   a,
-  [role="button"] {
+  [role='button'] {
     min-width: 44px;
     min-height: 44px;
     cursor: pointer;
@@ -54,10 +58,131 @@
 }
 
 @layer components {
-  .study-panel { @apply rounded-2xl border border-border bg-white p-5 sm:p-7 shadow-sm min-w-0; }
-  .study-title { @apply text-2xl sm:text-3xl tracking-tight font-extrabold text-navy leading-snug; }
-  .study-heading { @apply text-lg font-bold text-navy leading-snug; }
-  .study-action { @apply inline-flex items-center justify-center gap-2 min-h-12 rounded-xl px-4 py-3 font-bold text-center bg-teal-dark text-white hover:bg-teal-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed; }
-  .study-outline { @apply inline-flex items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2 font-semibold text-center bg-white text-navy border border-slate-400 hover:bg-slate-50 disabled:opacity-60; }
-  .study-action svg, .study-outline svg { @apply shrink-0 size-5; }
+  .study-panel {
+    @apply rounded-xl border border-border bg-white p-5 sm:p-8 min-w-0;
+  }
+  .study-title {
+    @apply text-3xl sm:text-4xl tracking-[-.035em] font-bold text-navy leading-snug;
+  }
+  .study-heading {
+    @apply text-xl tracking-tight font-bold text-navy leading-snug;
+  }
+  .study-action {
+    @apply inline-flex items-center justify-center gap-2 min-h-12 rounded-lg px-5 py-3 font-semibold text-center bg-teal-dark text-white hover:bg-teal-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+  .study-outline {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 rounded-lg px-5 py-2 font-medium text-center bg-white text-navy border border-slate-400 hover:bg-teal-50 hover:border-teal-dark transition-colors disabled:opacity-60;
+  }
+  .study-action svg,
+  .study-outline svg {
+    @apply shrink-0 size-5;
+  }
+}
+
+.site-header {
+  color: var(--color-navy);
+}
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 2.3vw, 2.5rem);
+  width: min(92%, 82rem);
+  margin: auto;
+  padding: 1.45rem 0;
+  font-weight: 700;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-right: auto;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+.site-links {
+  display: contents;
+}
+.site-links > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+.site-links > :is(:hover, [aria-current]) {
+  color: var(--color-teal-dark);
+}
+.site-links .account {
+  order: 2;
+  border-radius: 2rem;
+  padding: 0.7rem 1.55rem;
+  color: white;
+  background: var(--color-navy);
+}
+.site-links .account:hover {
+  background: var(--color-teal-dark);
+  color: white;
+}
+.locale-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 600;
+}
+.locale-picker:focus-within {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 4px;
+  border-radius: 0.4rem;
+}
+.locale-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+:lang(ta):is(.study-title, .study-heading, .wordmark),
+:lang(hi):is(.study-title, .study-heading, .wordmark) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+@media (max-width: 63.999rem) {
+  .masthead {
+    flex-wrap: wrap;
+    padding: 0.8rem 0;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+  .wordmark {
+    font-size: clamp(1rem, 5vw, 1.4rem);
+    gap: 0.3rem;
+  }
+  .wordmark svg {
+    width: 2rem;
+  }
+  .site-links {
+    display: none;
+  }
+  .site-links.expanded {
+    display: flex;
+    flex-direction: column;
+    order: 3;
+    width: 100%;
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--color-border);
+  }
+  .locale-picker {
+    gap: 0.3rem;
+  }
+}
+@media (max-width: 24rem) {
+  .locale-picker svg:first-child {
+    display: none;
+  }
 }

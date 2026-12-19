@@ -1,5 +1,5 @@
 import { StartQuiz } from '../components/quiz/StartQuiz';
-import { ArrowRight, BookOpen, History, Leaf, MessageCircleQuestion, Plus } from 'lucide-react';
+import { ArrowRight, BookOpen, History, MessageCircleQuestion, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PageShell } from '../components/layout/PageShell';
 import { useLanguage } from '../context/LanguageContext';
@@ -13,34 +13,25 @@ export function StudentDashboard() {
   const { questions, error, retry } = useHistory();
   return (
     <PageShell>
-      <div className="mx-auto max-w-4xl space-y-7">
+      <div className="mx-auto max-w-5xl space-y-7">
         <h1 className="study-title">
           {t('dashboard.welcome')}
           {!user?.isDemo && user?.name ? ', ' + user.name : ''}
         </h1>
-        <section className="relative isolate overflow-hidden rounded-3xl bg-navy p-6 sm:p-9 text-white">
-          <div
-            aria-hidden="true"
-            className="absolute -z-10 -right-10 -bottom-14 text-teal-200 opacity-10 sm:opacity-25"
-          >
-            <Leaf size={300} strokeWidth={0.8} />
-          </div>
-          <div className="flex items-center gap-2 text-soft-yellow text-sm font-bold">
+        <section className="border border-border rounded-xl bg-white p-6 sm:p-8 text-navy">
+          <div className="flex items-center gap-2 text-teal-dark text-sm font-bold">
             <BookOpen size={20} />
             {t('dashboard.chapterCardTitle')}
           </div>
-          <h2 className="mt-3 max-w-lg text-2xl sm:text-3xl leading-snug font-bold">
+          <h2 className="mt-3 max-w-lg text-2xl sm:text-3xl leading-snug font-extrabold text-balance">
             {t('dashboard.chapterName')}
           </h2>
           <div className="mt-6 flex flex-wrap gap-3 items-center">
-            <Link
-              className="inline-flex items-center gap-2 px-5 py-3 bg-soft-yellow hover:bg-soft-yellow-dark rounded-xl text-navy font-bold"
-              to="/solve"
-            >
+            <Link className="study-action" to="/solve">
               <Plus className="shrink-0" />
               {t('dashboard.askDoubt')}
             </Link>
-            <StartQuiz label="dashboard.takeQuiz" />
+            <StartQuiz label="dashboard.takeQuiz" questionId={questions?.[0]?.questionId} />
           </div>
         </section>
         <section>
@@ -48,7 +39,7 @@ export function StudentDashboard() {
             <History className="text-teal-dark" />
             {t('dashboard.recentTitle')}
           </h2>
-          <div className="rounded-2xl border border-border bg-white divide-y divide-border">
+          <div className="rounded-xl border border-border bg-white divide-y divide-border">
             {error ? (
               <div role="alert" className="p-5">
                 {t(error)}{' '}
@@ -61,7 +52,7 @@ export function StudentDashboard() {
                 {t('common.loading')}
               </p>
             ) : !questions.length ? (
-              <div className="p-8 text-center text-muted">
+              <div className="p-10 text-center text-muted">
                 <MessageCircleQuestion size={32} className="mx-auto mb-3 text-teal-dark" />
                 {t('dashboard.noRecent')}
               </div>

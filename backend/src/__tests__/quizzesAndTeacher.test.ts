@@ -1,10 +1,15 @@
 import { bearer } from './sessionHelper.js';
 import request from 'supertest';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env.js';
 import { createApp } from '../index.js';
 import type { GeminiService } from '../services/geminiService.js';
+import { InvalidQuizContent } from '../services/providerError.js';
 import type { LanguageCode, QuizQuestionFull } from '../types/api.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function makeThreeQuestions(language: LanguageCode): QuizQuestionFull[] {
   const prefix =
@@ -256,7 +261,7 @@ it.each(['identical questions', 'repeated choices', 'blank explanation'])(
     await request(app)
       .post('/api/quizzes/generate')
       .set('Authorization', await bearer(app))
-      .send({ language: 'en' })
+      .send({ chapterId: 'class7-science-ch1', language: 'en' })
       .expect(502);
   }
 );
@@ -268,7 +273,105 @@ it('never passes provider-generated identifiers to students', async () => {
   const res = await request(app)
     .post('/api/quizzes/generate')
     .set('Authorization', await bearer(app))
-    .send({ language: 'en' })
+    .send({ chapterId: 'class7-science-ch1', language: 'en' })
     .expect(200);
   expect(res.body.questions.map((q: QuizQuestionFull) => q.id)).toEqual(['q_1', 'q_2', 'q_3']);
+});
+
+describe('quiz drafts that fail validation', () => {
+  const config = loadEnv({ NODE_ENV: 'test' });
+  async function generate(generateQuiz: GeminiService['generateQuiz']) {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp(config, { geminiService: { ...createMockGemini(), generateQuiz } });
+    return request(app)
+      .post('/api/quizzes/generate')
+      .set('Authorization', await bearer(app))
+      .send({ chapterId: 'class7-science-ch1', language: 'en' });
+  }
+
+  it('asks once more after a rejected draft and returns only the valid one', async () => {
+    const draft = vi
+      .fn<GeminiService['generateQuiz']>()
+      .mockRejectedValueOnce(new InvalidQuizContent('evidence'))
+      .mockResolvedValueOnce(makeThreeQuestions('en'));
+    expect((await generate(draft)).status).toBe(200);
+    expect(draft).toHaveBeenCalledTimes(2);
+  });
+
+  it('also replaces a draft with repeated questions', async () => {
+    const repeated = makeThreeQuestions('en');
+    repeated[1].question = repeated[0].question;
+    const draft = vi
+      .fn<GeminiService['generateQuiz']>()
+      .mockResolvedValueOnce(repeated)
+      .mockResolvedValueOnce(makeThreeQuestions('en'));
+    expect((await generate(draft)).status).toBe(200);
+  });
+
+  it('fails closed after two rejected drafts and never logs quiz content', async () => {
+    const draft = vi
+      .fn<GeminiService['generateQuiz']>()
+      .mockRejectedValue(new InvalidQuizContent('evidence'));
+    expect((await generate(draft)).status).toBe(502);
+    expect(draft).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ['[quiz] rejected draft', { attempt: 1, rule: 'evidence' }],
+      ['[quiz] rejected draft', { attempt: 2, rule: 'evidence' }],
+    ]);
+  });
+
+  it.each([429, 503])('does not repeat a provider %i failure', async (status) => {
+    const draft = vi
+      .fn<GeminiService['generateQuiz']>()
+      .mockRejectedValue(Object.assign(new Error('provider'), { status }));
+    expect((await generate(draft)).status).toBe(502);
+    expect(draft).toHaveBeenCalledOnce();
+  });
+});
+
+it('builds the quiz source from explanation sentences, not from short concept labels', async () => {
+  const gemini = createMockGemini();
+  const app = createApp(loadEnv({ NODE_ENV: 'test' }), {
+    geminiService: gemini,
+    studyQuestionSolver: {
+      summarize: vi.fn(),
+      solve: vi.fn(async () => ({
+        directAnswer: 'चाल निकालने के लिए दूरी को समय से भाग दिया जाता है।',
+        stepByStepExplanation: ['दूरी को समय से विभाजित करें।'],
+        importantConcepts: ['चाल (Speed)'],
+        textbookReference: 'notes.txt · Line 1',
+        isAvailableInText: true,
+      })),
+    },
+  });
+  const student = await bearer(app);
+  const session = await request(app)
+    .post('/api/study-sessions')
+    .set('Authorization', student)
+    .send({});
+  const path = '/api/study-sessions/' + session.body.sessionId;
+  const upload = await request(app)
+    .post(path + '/resources')
+    .set('Authorization', student)
+    .attach('resource', Buffer.from('चाल के नोट्स'), {
+      filename: 'notes.txt',
+      contentType: 'text/plain',
+    });
+  const question = await request(app)
+    .post(path + '/questions')
+    .set('Authorization', student)
+    .send({
+      questionText: 'चाल कैसे निकालते हैं?',
+      language: 'hi',
+      selectedResourceIds: [upload.body.resource.resourceId],
+    })
+    .expect(200);
+  await request(app)
+    .post('/api/quizzes/generate')
+    .set('Authorization', student)
+    .send({ questionId: question.body.questionId, language: 'hi' })
+    .expect(200);
+  expect(vi.mocked(gemini.generateQuiz).mock.calls[0][0].chapterText).toBe(
+    'चाल निकालने के लिए दूरी को समय से भाग दिया जाता है।\nदूरी को समय से विभाजित करें।'
+  );
 });

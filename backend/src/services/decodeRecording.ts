@@ -13,6 +13,8 @@ const formats = new Map<string, Demuxer>([
   ['audio/mpeg', 'mp3'],
   ['audio/mp3', 'mp3'],
   ['audio/wav', 'wav'],
+  ['audio/wave', 'wav'],
+  ['audio/x-wav', 'wav'],
   ['audio/ogg', 'ogg'],
 ]);
 

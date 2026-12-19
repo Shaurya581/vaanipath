@@ -6,10 +6,11 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import type { AuthenticatedRequest } from '../middleware/auth.js';
 import type { FirestoreService } from '../services/firestoreService.js';
 import type { GeminiService } from '../services/geminiService.js';
+import { InvalidQuizContent } from '../services/providerError.js';
 import type { QuizQuestionFull, QuizQuestionPublic } from '../types/api.js';
 
 const GenerateQuizSchema = z.object({
-  chapterId: z.literal('class7-science-ch1').default('class7-science-ch1'),
+  chapterId: z.literal('class7-science-ch1').optional(),
   questionId: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{1,100}$/)
@@ -30,7 +31,7 @@ interface QuizzesRouterDeps {
 
 function normalizeQuizQuestions(raw: QuizQuestionFull[]): QuizQuestionFull[] {
   if (raw.length !== 3) {
-    throw new Error('Quiz must contain exactly 3 questions');
+    throw new InvalidQuizContent('count');
   }
 
   const key = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -38,7 +39,7 @@ function normalizeQuizQuestions(raw: QuizQuestionFull[]): QuizQuestionFull[] {
   return raw.map((q, idx) => {
     const question = key(q.question);
     if (!question || seenQuestions.has(question) || !q.explanation.trim()) {
-      throw new Error('Quiz requires distinct questions with explanations');
+      throw new InvalidQuizContent('duplicate-or-blank');
     }
     seenQuestions.add(question);
     const trimmedOptions = q.options.map((o) => o.trim());
@@ -47,7 +48,7 @@ function normalizeQuizQuestions(raw: QuizQuestionFull[]): QuizQuestionFull[] {
       new Set(trimmedOptions.map(key)).size !== 4 ||
       trimmedOptions.some((o) => !o)
     ) {
-      throw new Error('Each quiz question must have 4 non-empty options');
+      throw new InvalidQuizContent('options');
     }
 
     // Never expose a provider-generated identifier that may encode an answer.
@@ -71,6 +72,25 @@ function toPublicQuestions(questions: QuizQuestionFull[]): QuizQuestionPublic[] 
   }));
 }
 
+// Two drafts of at most 25 seconds each fit the 60-second client deadline.
+const MAX_DRAFTS = 2;
+
+async function draftQuiz(
+  geminiService: GeminiService,
+  input: Parameters<GeminiService['generateQuiz']>[0]
+): Promise<QuizQuestionFull[]> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return normalizeQuizQuestions(await geminiService.generateQuiz(input));
+    } catch (error) {
+      // Provider failures (quota, outage, timeout) are reported at once, never repeated.
+      if (!(error instanceof InvalidQuizContent)) throw error;
+      console.error('[quiz] rejected draft', { attempt, rule: error.rule });
+      if (attempt >= MAX_DRAFTS) throw error;
+    }
+  }
+}
+
 export function createQuizzesRouter({
   requireAuth,
   requireAi,
@@ -89,32 +109,54 @@ export function createQuizzesRouter({
         return;
       }
 
-      const { chapterId, questionId, language } = parsed.data;
+      const { chapterId: requestedChapterId, questionId, language } = parsed.data;
       const isDemo = Boolean(req.user!.isDemo);
-
-      const chapter = await firestoreService.getChapter(chapterId, Boolean(req.user!.isDemo));
-      if (!chapter) {
-        sendError(res, 404, `Chapter not found: ${chapterId}`);
-        return;
-      }
-
+      let chapterId: string;
+      let chapterName: string;
+      let chapterText: string;
       let doubtContext: string | undefined;
       if (questionId) {
         const question = await firestoreService.getQuestionById(questionId, isDemo);
-        if (question && question.userId === req.user!.userId) {
-          doubtContext = question.questionText;
+        if (!question || question.userId !== req.user!.userId) {
+          sendError(res, 404, 'Grounded question not found.');
+          return;
         }
+        if (!question.aiResponse.isAvailableInText) {
+          sendError(res, 400, 'A quiz needs a verified answer from study material.');
+          return;
+        }
+        chapterId = question.chapterId;
+        chapterName = question.studyContext?.chapter || question.studyContext?.subject || 'Uploaded study material';
+        // Concept labels are too short to quote as evidence, and the model tends to quote them.
+        chapterText = [
+          question.aiResponse.directAnswer,
+          ...question.aiResponse.stepByStepExplanation,
+        ].join('\n');
+        doubtContext = question.questionText;
+      } else if (requestedChapterId === 'class7-science-ch1' && isDemo) {
+        const sample = await firestoreService.getChapter(requestedChapterId, isDemo);
+        if (!sample) {
+          sendError(res, 404, 'Sample chapter not found.');
+          return;
+        }
+        chapterId = sample.chapterId;
+        chapterName = sample.chapterName;
+        chapterText = sample.textbookInformation;
+      } else if (requestedChapterId === 'class7-science-ch1') {
+        sendError(res, 403, 'The sample chapter is available in demo mode only.');
+        return;
+      } else {
+        sendError(res, 400, 'Ask a question from study material before creating a quiz.');
+        return;
       }
 
       try {
-        const generated = await geminiService.generateQuiz({
+        const normalized = await draftQuiz(geminiService, {
           language,
-          chapterName: chapter.chapterName,
-          chapterText: chapter.textbookInformation,
+          chapterName,
+          chapterText,
           doubtContext,
         });
-
-        const normalized = normalizeQuizQuestions(generated);
         const quizId = `quiz_${randomUUID()}`;
 
         await firestoreService.saveQuiz(

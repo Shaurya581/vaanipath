@@ -26,6 +26,9 @@ export interface DoubtAnswer {
   importantConcepts: string[];
   textbookReference: string | null;
   isAvailableInText: boolean;
+  evidenceStatus?: 'supported' | 'not_found' | 'unclear';
+  outsideMaterialExplanation?: string | null;
+  needsClearerUpload?: boolean;
 }
 
 export interface QuestionRecord {
@@ -35,6 +38,13 @@ export interface QuestionRecord {
   chapterId: string;
   questionText: string;
   language: LanguageCode;
+  studyContext?: {
+    classLevel?: string;
+    subject?: string;
+    board?: string;
+    chapter?: string;
+  };
+  resourceReferences?: Array<{ displayName: string; mimeType: string }>;
   textbookReference: string | null;
   aiResponse: DoubtAnswer;
   createdAt: string;

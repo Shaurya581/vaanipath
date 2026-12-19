@@ -27,6 +27,7 @@ interface AuthContextValue {
   error: string | null;
   isFirebaseAvailable: boolean;
   demoEnabled: boolean;
+  sampleAnswers: boolean;
   loginDemo: (role: UserRole) => Promise<UserProfile>;
   loginWithEmail: (email: string, password: string) => Promise<UserProfile>;
   loginWithGoogle: () => Promise<UserProfile>;
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [demoEnabled, setDemoEnabled] = useState(false);
+  const [sampleAnswers, setSampleAnswers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const savedLanguage = useRef(language);
@@ -100,7 +102,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apiClient
       .health()
       .then((health) => {
-        if (active) setDemoEnabled(health.demoModeEnabled);
+        if (!active) return;
+        setDemoEnabled(health.demoModeEnabled);
+        setSampleAnswers(Boolean(health.sampleAnswers));
       })
       .catch((cause) => {
         if (active) setError(errorKey(cause));
@@ -215,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token: session?.getToken ?? null,
         loading,
         demoEnabled,
+        sampleAnswers,
         error: error ? t(error) : null,
         isFirebaseAvailable: isFirebaseClientConfigured,
         loginDemo,

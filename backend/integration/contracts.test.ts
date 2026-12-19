@@ -68,7 +68,6 @@ it('round-trips the student and teacher API contracts through Express', async ()
     );
     const quiz = await apiClient.generateQuiz(token, {
       chapterId,
-      questionId: question.questionId,
       language: 'en',
     });
     expect((await apiClient.submitQuiz(token, quiz.quizId, [0, 1, 2])).score).toBe(3);

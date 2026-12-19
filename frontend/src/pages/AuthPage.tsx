@@ -64,9 +64,9 @@ export function AuthPage() {
 
   return (
     <PageShell>
-      <div className="max-w-md mx-auto rounded-2xl bg-white border border-slate-200 p-6 sm:p-8">
+      <div className="max-w-md mx-auto study-panel sm:mt-6">
         <div className="text-center space-y-2 mb-6">
-          <h1 className="text-2xl font-extrabold text-navy">{t('auth.title')}</h1>
+          <h1 className="study-title text-balance">{t('auth.title')}</h1>
           <p className="text-sm text-slate-600">
             {t(demoEnabled ? 'auth.subtitle' : 'auth.signInOnly')}
           </p>
@@ -116,7 +116,7 @@ export function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-navy hover:bg-navy-dark text-white font-bold transition-colors disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-full bg-navy hover:bg-navy-dark text-white font-bold transition-colors disabled:opacity-60"
             >
               <LogIn className="h-5 w-5" aria-hidden="true" />
               <span>{t('auth.signInBtn')}</span>
@@ -126,7 +126,7 @@ export function AuthPage() {
               type="button"
               disabled={loading}
               onClick={handleGoogle}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl border border-slate-500 bg-white hover:bg-slate-50 text-navy font-bold transition-colors disabled:opacity-60"
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-full border border-slate-500 bg-white hover:bg-slate-50 text-navy font-bold transition-colors disabled:opacity-60"
             >
               <span>{t('auth.googleBtn')}</span>
             </button>
@@ -152,7 +152,7 @@ export function AuthPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => handleDemo('student')}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-teal-dark hover:bg-teal-hover text-white font-bold transition-colors disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-full bg-teal-dark hover:bg-teal-hover text-white font-bold transition-colors disabled:opacity-60"
               >
                 <GraduationCap className="h-5 w-5" aria-hidden="true" />
                 <span>{t('auth.demoStudent')}</span>
@@ -162,7 +162,7 @@ export function AuthPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => handleDemo('teacher')}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-xl bg-soft-yellow hover:bg-soft-yellow-dark text-navy font-bold transition-colors disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] rounded-full bg-navy hover:bg-teal-hover text-white font-bold transition-colors disabled:opacity-60"
               >
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 <span>{t('auth.demoTeacher')}</span>

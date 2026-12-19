@@ -35,7 +35,7 @@ function Bars({ rows, total }: { rows: { label: string; count: number }[]; total
             <span className="font-semibold">{label}</span>
             <strong className="text-navy tabular-nums">{count}</strong>
           </div>
-          <div aria-hidden="true" className="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div aria-hidden="true" className="h-2.5 rounded-full bg-teal-50 overflow-hidden">
             <div
               className="h-full bg-teal-dark rounded-full"
               style={{ width: (100 * count) / scale + '%' }}
@@ -58,12 +58,12 @@ function Report({ data }: { data: TeacherAnalytics }) {
   return (
     <>
       <div className="grid md:grid-cols-[2fr_3fr] gap-5">
-        <section className="bg-navy rounded-2xl text-white p-6 min-w-0 flex flex-col justify-center">
+        <section className="bg-navy rounded-xl text-white p-8 min-w-0 flex flex-col justify-center">
           <h2 className="font-bold flex items-center gap-3">
             <MessagesSquare className="text-soft-yellow shrink-0" />
             {t('teacher.totalQuestions')}
           </h2>
-          <strong className="mt-3 text-5xl tracking-tight tabular-nums text-soft-yellow">
+          <strong className="mt-4 text-6xl tracking-tight tabular-nums text-soft-yellow">
             {data.totalQuestions}
           </strong>
         </section>
@@ -130,7 +130,7 @@ function Report({ data }: { data: TeacherAnalytics }) {
                 <span className="font-semibold flex-1 min-w-32">
                   {t(topicKey(row.questionText))}
                 </span>
-                <span className="rounded-lg bg-teal-50 text-teal-dark px-3 py-1 text-sm font-semibold">
+                <span className="rounded-full bg-teal-50 text-teal-dark px-3 py-1 text-sm font-semibold">
                   {LANGUAGES.find((l) => l.code === row.language)?.label}
                 </span>
                 <time className="text-sm text-muted">{date.format(new Date(row.createdAt))}</time>

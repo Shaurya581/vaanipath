@@ -31,6 +31,7 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is photosynthesis?')
       .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1')
       .attach('image', Buffer.from('%PDF-1.4 fake png'), {
         filename: 'spoof.png',
         contentType: 'image/png',
@@ -64,6 +65,7 @@ describe('Task 3.5 Security & Stabilization Regression Tests', () => {
       .set('Authorization', await bearer(app, 'student'))
       .field('questionText', 'What is photosynthesis?')
       .field('language', 'en')
+      .field('chapterId', 'class7-science-ch1')
       .attach('image', jpegBytes, {
         filename: 'page.jpg',
         contentType: 'image/jpeg',

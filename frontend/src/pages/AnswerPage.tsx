@@ -31,7 +31,18 @@ export function AnswerPage() {
                   <p lang={lang} className="text-xl leading-relaxed font-medium mt-2">
                     {a.directAnswer}
                   </p>
+                  {a.needsClearerUpload && (
+                    <p role="status" lang={lang} className="mt-3 rounded-lg border border-soft-yellow bg-soft-yellow-light p-3 text-navy">
+                      {t('answer.clearerUpload')}
+                    </p>
+                  )}
                 </section>
+                {a.outsideMaterialExplanation && (
+                  <section className="border-t border-border pt-5">
+                    <h2 className="study-heading">{t('answer.outsideMaterial')}</h2>
+                    <p lang={lang} className="mt-2 leading-relaxed">{a.outsideMaterialExplanation}</p>
+                  </section>
+                )}
                 {a.isAvailableInText && (
                   <>
                     <section className="border-t border-border pt-5">

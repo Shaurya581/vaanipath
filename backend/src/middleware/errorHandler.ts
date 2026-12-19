@@ -1,3 +1,4 @@
+import { MissingAiConfiguration } from '../services/providerError.js';
 import type { ErrorRequestHandler, Response } from 'express';
 import multer from 'multer';
 import { HttpError } from './upload.js';
@@ -9,6 +10,7 @@ const codes: Record<number, string> = {
   404: 'NOT_FOUND',
   409: 'CONFLICT',
   413: 'PAYLOAD_TOO_LARGE',
+  422: 'NO_AUDIO',
   429: 'RATE_LIMITED',
   500: 'INTERNAL_ERROR',
   502: 'UPSTREAM_ERROR',
@@ -21,6 +23,10 @@ export function sendError(res: Response, status: number, error: string) {
 }
 
 export function providerFailure(res: Response, error: unknown) {
+  if (error instanceof MissingAiConfiguration) {
+    res.status(503).json({ code: 'AI_NOT_CONFIGURED', error: 'AI service is not configured.' });
+    return;
+  }
   const cause = error as { name?: string; status?: number };
   if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError' || cause?.status === 504) {
     sendError(res, 504, 'Service timed out');

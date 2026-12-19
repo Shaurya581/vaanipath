@@ -2,16 +2,16 @@ import type { Part } from '@google/genai';
 import type { LanguageCode } from '../types/api.js';
 
 const DELIVERY: Record<LanguageCode, string> = {
-  en: 'Clear Indian English',
-  hi: 'Natural Hindi, with English scientific terms pronounced clearly',
-  ta: 'Natural Tamil, with English scientific terms pronounced clearly',
+  en: 'Warm, friendly Indian English tutor; conversational rhythm, clear pronunciation, gently reassuring.',
+  hi: 'Natural Hindi tutor voice; warm, clear and reassuring, with relaxed pacing and natural pauses.',
+  ta: 'Natural Tamil tutor voice; warm, clear and reassuring, with relaxed pacing and natural pauses.',
   hinglish:
-    'Conversational Hinglish, pronouncing Romanized Hindi as Hindi and English terms in Indian English',
+    'Conversational Hinglish; pronounce Romanized Hindi as Hindi and English in natural Indian English, warmly and clearly.',
 };
 
 export function speechPart(text: string, language: LanguageCode): Part {
   return {
-    text: text.trim(),
-    speechMetadata: { style: DELIVERY[language] + '. Speak slowly and warmly like a teacher.' },
+    text,
+    speechMetadata: { style: DELIVERY[language] },
   };
 }

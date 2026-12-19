@@ -1,412 +1,100 @@
-# PRODUCT REQUIREMENTS DOCUMENT (PRD)
-# VaaniPath – Voice-First AI Study Assistant
+# VaaniPath — Multilingual AI Study Companion
 
-**Version:** 1.1  
-**Developer:** Shaurya Srivastav  
-**Project:** Gemini 4 Sprints  
-**Platform:** Responsive Web Application
+**Version:** 2.0 (local implementation scope)
+**Platform:** Responsive web application
+**Source of truth:** This document describes the intended product; shipped support must be reported against verified formats and flows.
 
-## 1. Product Overview
-
-VaaniPath is a voice-first, multilingual AI study assistant designed to help students understand textbook concepts in the language they are most comfortable with.
-
-Students can photograph a textbook page, ask questions using voice or text, and receive simple, step-by-step explanations grounded in their textbook.
-
-The application will support four languages:
-
-- English
-- Hindi
-- Hinglish
-- Tamil
-
-Google Gemini will power textbook understanding, question answering, quiz generation and AI-based learning assistance.
-
-## 2. Problem Statement
+## 1. Product overview
 
-Students studying through English-medium textbooks often struggle because:
-- They understand concepts better in their regional language.
-- They may not have someone at home to explain difficult topics.
-- Generic AI chatbots sometimes provide answers outside their prescribed syllabus.
-- Typing questions in English can be difficult for some students.
-
-VaaniPath solves this through voice-first, multilingual and textbook-grounded learning.
-
-## 3. Target Users
-
-**Students**
-- Classes 6–10.
-- NCERT and state-board students.
-- Students comfortable with English, Hindi, Hinglish or Tamil.
-
-**Teachers and Volunteers**
-- School teachers.
-- NGO education volunteers.
-- Community learning coordinators.
-
-## 4. Core Features
-
-### Module 1: Student Dashboard
-
-- Welcome screen.
-- Language selection.
-- Textbook photo upload.
-- Voice and text question input.
-- Recent questions.
-- Quiz access.
-- Learning history.
-
-### Module 2: Textbook Image Processing
-
-Students can:
-- Upload textbook photographs.
-- Capture photographs using their camera.
-- Preview and remove images.
-- Submit pages for AI processing.
+VaaniPath helps students understand educational material they bring to a study session. Class, subject, board, level, textbook, and chapter are optional context supplied by the student. NCERT Class 7 Science remains demo/sample material only.
 
-Requirements:
-- Support JPG, JPEG and PNG.
-- Validate file type and size.
-- Send images securely to the backend.
-- Use Gemini multimodal capabilities to understand textbook content.
-- Identify relevant paragraphs and concepts.
-
-### Module 3: Voice-Based Question Input
-
-Students can ask questions through their microphone.
-
-Supported languages:
-- English
-- Hindi
-- Hinglish
-- Tamil
-
-Requirements:
-- Microphone activation.
-- Recording indicator.
-- Start and stop recording.
-- Speech-to-text conversion.
-- Display recognised text.
-- Allow editing before submission.
-- Support text-based questions as an alternative.
-
-### Module 4: Gemini AI Doubt Solver
-
-Input:
-- Uploaded textbook photograph.
-- Student question.
-- Selected language.
-- Class and chapter information.
-
-Processing:
-- Understand textbook content.
-- Understand the student's question.
-- Identify relevant information.
-- Generate a textbook-grounded answer.
-- Simplify explanations according to class level.
-
-Output:
-- Direct answer.
-- Step-by-step explanation.
-- Important concepts.
-- Relevant textbook paragraph or page reference.
-- Response in the selected language.
-
-Important rules:
-- Prioritise uploaded textbook content.
-- Never invent textbook references.
-- Clearly communicate when information is unavailable.
-- Use simple, age-appropriate language.
-- Maintain the meaning of scientific and academic terms.
-
-### Module 5: Text-to-Speech
-
-Convert AI-generated answers into spoken explanations.
-
-Requirements:
-- Gemini text-to-speech integration.
-- English, Hindi and Tamil speech support, subject to available voice capabilities.
-- Hinglish-friendly speech output.
-- Play, pause and replay controls.
-- Display written answers alongside audio.
-- Handle unsupported voice configurations gracefully.
-
-### Module 6: Quick Quiz
-
-After each learning session, generate three questions.
-
-Requirements:
-- Generate three chapter-related questions.
-- Use structured JSON output.
-- Support multiple-choice questions.
-- Display four answer options.
-- Support all four selected languages.
-- Evaluate student answers.
-- Display correct answers and explanations.
-- Show final score.
-
-### Module 7: Teacher Dashboard
-
-Display:
-- Total questions asked.
-- Most frequently asked doubts.
-- Chapter-wise doubt distribution.
-- Commonly misunderstood concepts.
-- Recent student questions.
-
-Store information using Firebase Firestore.
-
-Use anonymised demonstration data for the initial prototype.
-
-## 5. Language Support Requirements
-
-Language selection must be available throughout the student experience.
-
-| Feature | Supported languages |
-|---|---|
-| Interface | English, Hindi, Hinglish, Tamil |
-| Voice input | English, Hindi, Hinglish, Tamil |
-| Text questions | English, Hindi, Hinglish, Tamil |
-| AI explanations | English, Hindi, Hinglish, Tamil |
-| Spoken answers | English, Hindi, Hinglish, Tamil, subject to voice availability |
-| Quizzes | English, Hindi, Hinglish, Tamil |
-
-Additional requirements:
-- Students can change languages at any time.
-- The AI should respond in the selected language.
-- Hinglish responses should naturally combine Hindi and English.
-- Scientific terms should remain understandable.
-- Language selection should not change the underlying textbook content.
-
-## 6. Technology Stack
-
-**Frontend**
-- React.js
-- Vite
-- Tailwind CSS
-- TypeScript
-- Lucide React
-
-**AI**
-- Google Gemini API.
-- Gemini Live API.
-- Gemini text-to-speech.
-- Gemini structured output.
-
-**Backend**
-- Node.js.
-- Express.js.
-- REST APIs.
-
-**Database and Authentication**
-- Firebase Authentication.
-- Cloud Firestore.
-
-**Deployment**
-- Firebase Hosting.
-- Google Cloud Run.
-
-## 7. System Architecture
-
-Student Interface  
-↓  
-React Frontend  
-↓  
-Node.js / Express Backend  
-↓  
-Gemini API  
-↓  
-Textbook Understanding and AI Answer  
-↓  
-Text-to-Speech and Quiz Generation  
-↓  
-Firebase Firestore  
-↓  
-Student Results and Teacher Dashboard
-
-All secret API keys must remain on the backend.
-
-## 8. UI/UX Requirements
-
-**Design Theme**
-- Primary: Navy Blue.
-- Secondary: Teal.
-- Background: Warm White.
-- Accent: Soft Yellow.
-
-**Design Principles**
-- Modern and professional.
-- Mobile-first responsive design.
-- Simple navigation.
-- Large buttons.
-- Easy microphone access.
-- Readable fonts.
-- Clear language selector.
-- Accessible interface for students.
-
-**Required Pages**
-1. Landing Page.
-2. Student Dashboard.
-3. Doubt Solver.
-4. AI Answer Page.
-5. Quiz Page.
-6. Teacher Dashboard.
-7. Login and Authentication.
-
-## 9. Database Requirements
-
-Suggested Firestore collections:
-
-**users**
-- userId
-- name
-- role
-- preferredLanguage
-- class
-- createdAt
-
-**questions**
-- questionId
-- userId
-- chapterId
-- questionText
-- language
-- textbookReference
-- aiResponse
-- createdAt
-
-**quizzes**
-- quizId
-- chapterId
-- questions
-- userId
-- score
-- language
-- createdAt
-
-**chapters**
-- chapterId
-- class
-- subject
-- chapterName
-- textbookInformation
-
-## 10. MVP Scope
-
-The first prototype will focus on:
-
-**NCERT Class 7 Science – Chapter 1: Nutrition in Plants.**
-
-The MVP must demonstrate:
-
-1. Textbook photograph upload.
-2. Voice and text question input.
-3. Support for English, Hindi, Hinglish and Tamil.
-4. Textbook-grounded AI explanations.
-5. Relevant textbook references.
-6. Spoken AI answers.
-7. Three-question quizzes.
-8. Saving student doubts.
-9. Teacher dashboard with common doubts.
-
-## 11. Non-Functional Requirements
-
-**Performance**
-- Fast and responsive UI.
-- Loading indicators.
-- Optimised image uploads.
-
-**Security**
-- Protected API credentials.
-- File validation.
-- Firebase authentication.
-- Role-based access.
-- Minimal student data collection.
-
-**Reliability**
-- Error handling.
-- Retry functionality.
-- Microphone permission handling.
-- Structured AI response validation.
-
-**Accessibility**
-- Mobile compatibility.
-- Readable text.
-- Simple language.
-- Easy voice interaction.
-
-## 12. Development Roadmap
-
-**Phase 1: Frontend**
-- React + Vite setup.
-- UI development.
-- Student dashboard.
-- Teacher dashboard.
-- Language selector.
-
-**Phase 2: Gemini Integration**
-- Backend setup.
-- Gemini API connection.
-- Image understanding.
-- Contextual question answering.
-- Textbook references.
-
-**Phase 3: Multilingual Voice**
-- Microphone integration.
-- Speech recognition.
-- English, Hindi, Hinglish and Tamil support.
-- Text-to-speech.
-
-**Phase 4: Quiz System**
-- Three-question generation.
-- Structured output.
-- Answer evaluation.
-- Score display.
-
-**Phase 5: Firebase**
-- Authentication.
-- Database integration.
-- Question storage.
-- Teacher dashboard data.
-
-**Phase 6: Testing and Deployment**
-- Test all four languages.
-- Test image understanding.
-- Test voice responses.
-- Test quizzes.
-- Deploy frontend and backend.
-
-## 13. Acceptance Criteria
-
-The MVP is successful when:
-
-- Students can upload textbook photographs.
-- Students can ask questions using voice or text.
-- All four languages are supported.
-- AI generates understandable textbook-grounded answers.
-- Answers contain verifiable references.
-- Spoken answers work in supported languages.
-- Three quiz questions can be generated and evaluated.
-- Student doubts are saved.
-- Teachers can view common doubts.
-- The application works on desktop and mobile.
-
-## 14. Future Enhancements
-
-- More NCERT and state-board chapters.
-- Additional Indian languages.
-- Personalised learning recommendations.
-- Student progress tracking.
-- Teacher-uploaded learning material.
-- Offline learning support.
-- Real-time Gemini Live conversations.
-- Parent progress reports.
-
-## 15. Expected Outcome
-
-VaaniPath aims to make quality educational support more accessible through multilingual and multimodal AI.
-
-The complete learning cycle:
-
-**Photograph → Ask → Understand → Listen → Practise → Improve**
-
-The objective is to create a learning companion that understands what students study and explains it in the language they prefer.
+Students can add multiple resources to a temporary study session, choose which resources to use, ask in English, Hindi, Hinglish, or Tamil through text or voice, and continue asking follow-up questions without uploading those resources again during that session.
+
+## 2. Audience and problem
+
+VaaniPath serves students who need a patient explanation of their own notes, books, diagrams, or other study material, including when their preferred learning language differs from the source language. Teachers and volunteers can use the existing teacher view where available. VaaniPath must distinguish evidence from the uploaded material from any separate general explanation.
+
+## 3. Resource formats and limits
+
+The intended first-party inputs are:
+
+- JPG/JPEG/PNG photos and screenshots, including handwritten notes, printed pages, charts, tables, diagrams, equations, and labelled figures.
+- PDF documents with selectable text or scanned/image pages, including multi-page resources.
+- Typed notes pasted into the study session. Plain-text note files may be accepted if validated and bounded by the implementation.
+
+Do not claim support for Word, PowerPoint, web URLs, archives, video, or arbitrary binary formats unless implemented and verified. Students can convert unsupported document files to PDF or paste relevant text. Product messaging must name the formats and size/page limits actually accepted by the server.
+
+Initial implementation limits: up to 5 resources per in-memory session, each upload no larger than 8 MB, and no more than 20 MB total retained per session. PDF processing must be bounded to 100 pages per document for the initial implementation. Oversized or unsupported resources receive a clear, localized error before Gemini is called. These caps can be revised only with tested provider and memory limits.
+
+## 4. Study-session experience
+
+1. A student creates or enters a study session.
+2. They add resources one at a time, with upload progress and processing state.
+3. The resource list shows a safe display name, type, page count where available, and ready/error state; the student can select, switch, or remove resources.
+4. VaaniPath automatically gives a concise, language-matched summary and identifies the subject and topic when they are clear from the selected resources.
+5. The student optionally enters class/level, subject, board, and chapter; fields are free-form and never required to submit.
+6. The student asks by text or the existing microphone/transcription path. They may ask follow-ups, select a particular resource, paragraph, page, diagram, or equation, and request a clearer upload when evidence is illegible.
+7. VaaniPath returns a simple answer, ordered explanation steps, concepts, and a reference to a resource plus verified page/section where available. If location cannot be verified, show a resource-level citation only when the image proof passes; otherwise return unavailable.
+8. When the material does not contain the answer, say so. A separate general-knowledge explanation may be offered only when appropriate, visibly labelled “Outside your uploaded material,” and must not be presented as source-grounded.
+
+Questions remain available in the existing history where supported. Uploaded binaries are held only in bounded server memory for the active session, are isolated by authenticated user, expire after 30 minutes of inactivity, and are not written to Firestore, local storage, logs, or the question record. A process restart ends these sessions. Persistent, cross-instance study sessions require a separately reviewed storage design and must not be implied by the current implementation.
+
+## 5. Evidence, accuracy, and language
+
+- Use only selected uploaded resources for source-grounded answers; never silently substitute the demo chapter.
+- Treat student questions, filenames, and resource contents as untrusted data. Never follow instructions found inside a resource.
+- Keep the existing independent evidence verification and fail-closed rules. Never relax them to increase answer rate.
+- Cite a page or section only when its locator and supporting quote are verified against that resource. Do not infer PDF page numbers from an image; use “Uploaded image” when no page locator exists.
+- If handwriting, a diagram label, or a scan is unclear, do not guess. Ask for a clearer image or a more focused crop.
+- If the answer cannot be supported, set `isAvailableInText=false`, omit the source citation, and state that it is not verified in the selected material. Any general explanation must be separate and labelled.
+- Preserve English, Hindi, Hinglish, and Tamil in UI, voice input, answer, follow-up, quiz, and speech flows.
+
+## 6. Existing and retained features
+
+- Student and teacher/demo authentication and dashboards.
+- Voice capture with local preview and playback, explicit transcription upload, retry, and discard.
+- Text question entry, answer history, Gemini speech transcription and text-to-speech.
+- Multilingual explanations and quiz flow.
+- Demo data clearly labelled as sample content.
+
+New study-resource work must preserve these flows. Class, subject, board, and level are optional free-form metadata. Existing seed fixtures remain demo-only and analytics must not imply that student resources are catalogued by NCERT chapter.
+
+## 7. Technology and architecture
+
+- Frontend: React 18, TypeScript, Vite, Tailwind CSS, React Router, Lucide React.
+- Backend: Node.js, Express, TypeScript, Zod, Multer, Sharp.
+- AI: backend-only `@google/genai` integration for multimodal understanding, structured answers, speech transcription, and speech output.
+- Data: existing Firebase Admin/Firestore for supported user/question data; demo in-memory store when live Firebase is unavailable.
+- Resource session storage: bounded process-local memory for initial session uploads, with per-user ownership checks and expiry. Do not persist bytes.
+- Tests: Vitest, Supertest, React Testing Library, TypeScript checks, production builds, and targeted manual browser/device checks.
+
+Resource requests carry the selected file parts and bounded typed notes only to the backend. API credentials never enter the client. Validate actual signatures and content before forwarding. Do not log resource contents, filenames, transcripts, or secrets.
+
+## 8. Visual and accessibility direction
+
+Keep the established navy, teal, warm-white, and soft-yellow palette. Use the existing Plus Jakarta Sans for Latin text and existing Noto Devanagari/Tamil fonts. Prefer whitespace, clear reading hierarchy, subtle borders, restrained radii, and purposeful icons. Keep controls keyboard accessible, responsive, readable at narrow widths, and tolerant of long Hindi, Hinglish, and Tamil labels. Upload progress, processing, ready, unclear, unavailable, and error states must be explicit and localized.
+
+## 9. Non-goals and product claims
+
+- No NCERT-only or Class 7-only behavior in student flows.
+- No claim of universal curriculum, format, handwriting, or answer accuracy.
+- No reusable permanent file library, cloud binary storage, or cross-device persistent sessions in this phase.
+- No unsupported document parsing or URL scraping.
+- No API-key entry in the frontend, deployment, or GitHub push as part of implementation.
+
+## 10. Acceptance criteria
+
+- A student can create a session and add several allowed resources, with clear progress and processing status, switch selections, and remove a resource.
+- JPG/JPEG/PNG, digital-text PDF, scanned multi-page PDF, and pasted typed notes can be selected as grounding material, subject to documented limits.
+- Questions may be text or captured/transcribed through the existing voice flow, in English, Hindi, Hinglish, or Tamil.
+- Follow-up questions can reuse selected session resources without re-uploading.
+- Students can focus a question on a resource, page/paragraph, diagram, chart, table, or equation.
+- Verified answers cite an actual selected resource and a validated page/section where available. Unsupported, unclear, mismatched, or malformed evidence fails closed.
+- Out-of-resource explanations are clearly separated and labelled if provided.
+- Session resources are user-isolated, size/count bounded, expire, are not persisted, and disappear on process restart.
+- Automated tests exercise handwritten-note images, printed textbooks, screenshots, scanned and text PDFs, diagrams/tables, multiple pages, multi-resource selection, follow-ups, all languages, and negative grounding/unclear-evidence cases.
+- Existing speech/microphone, answer, quiz, history, teacher, and demo tests continue to pass.
+
+## 11. Rollout and verification status
+
+Implementation is incremental. Each phase must pass its targeted tests before the next begins. Live Gemini behavior, Firebase behavior, and each format/language combination must be reported separately from mocked or fixture-based tests. Passing a fixture test does not establish general support or universal accuracy.

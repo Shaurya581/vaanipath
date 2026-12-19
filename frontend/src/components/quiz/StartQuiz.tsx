@@ -31,7 +31,6 @@ export function StartQuiz({ label, questionId }: { label: string; questionId?: s
     try {
       const quiz = await apiClient.generateQuiz(token, {
         language,
-        chapterId: 'class7-science-ch1',
         questionId,
       });
       if (!pending.current) return;
@@ -48,9 +47,9 @@ export function StartQuiz({ label, questionId }: { label: string; questionId?: s
   }
   return (
     <div>
-      <button className="study-outline w-full" disabled={loading} onClick={start}>
+      <button className="study-outline w-full" disabled={loading || !questionId} onClick={start}>
         <ListChecks />
-        <span aria-live="polite">{t(loading ? 'quiz.generating' : label)}</span>
+        <span aria-live="polite">{t(loading ? 'quiz.generating' : questionId ? label : 'quiz.askFirst')}</span>
       </button>
       {error && (
         <p role="alert" className="mt-2 rounded-xl p-3 bg-red-50 text-red-800">

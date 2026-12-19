@@ -68,7 +68,7 @@ it('maps timed-out provider calls without exposing internal details', async () =
   const res = await request(app)
     .post('/api/doubts/solve')
     .set('Authorization', await bearer(app))
-    .send({ language: 'en', questionText: 'Leaves?' })
+    .send({ language: 'en', questionText: 'Leaves?', chapterId: 'class7-science-ch1' })
     .expect(504);
   expect(res.body.code).toBe('TIMEOUT');
   expect(res.text).not.toContain('secret');

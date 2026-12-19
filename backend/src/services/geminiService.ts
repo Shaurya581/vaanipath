@@ -1,6 +1,8 @@
+import { InvalidQuizContent, MissingAiConfiguration } from './providerError.js';
 import { z } from 'zod';
 import type { GenerateContentResponse } from '@google/genai';
 import { speechPart } from '../prompts/textToSpeech.js';
+import { splitSpeechText } from './ttsText.js';
 import { pcmToWav } from './pcmToWav.js';
 export { pcmToWav } from './pcmToWav.js';
 import type { AppConfig } from '../config/env.js';
@@ -157,6 +159,34 @@ function playableAudio(data: string, mimeType: string): Buffer {
   throw new Error('Unsupported speech audio');
 }
 
+function readPcmWav(wav: Buffer): { pcm: Buffer; sampleRate: number; channels: number } {
+  if (!isPcmWav(wav)) throw new Error('Unsupported WAV audio');
+  let sampleRate = 0;
+  let channels = 0;
+  for (let offset = 12; offset + 8 <= wav.length; ) {
+    const id = wav.toString('latin1', offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    if (id === 'fmt ') {
+      channels = wav.readUInt16LE(start + 2);
+      sampleRate = wav.readUInt32LE(start + 4);
+    }
+    if (id === 'data') return { pcm: wav.subarray(start, start + size), sampleRate, channels };
+    offset = start + size + (size % 2);
+  }
+  throw new Error('Missing WAV data');
+}
+
+function mergeSpeechAudio(chunks: Buffer[]): Buffer {
+  if (!chunks.length) throw new Error('Empty speech audio');
+  const decoded = chunks.map(readPcmWav);
+  const { sampleRate, channels } = decoded[0];
+  if (decoded.some((chunk) => chunk.sampleRate !== sampleRate || chunk.channels !== channels)) {
+    throw new Error('Speech audio format changed between chunks');
+  }
+  return pcmToWav(Buffer.concat(decoded.map((chunk) => chunk.pcm)), sampleRate, channels);
+}
+
 function hasExpectedScript(text: string, language: LanguageCode): boolean {
   const letters = text.match(/\p{L}/gu) ?? [];
   if (!letters.length) return false;
@@ -179,7 +209,7 @@ export function createGeminiService(config: AppConfig): GeminiService {
   return {
     async solveDoubt(input) {
       if (!ai) {
-        throw new Error('GEMINI_API_KEY is not configured on the backend');
+        throw new MissingAiConfiguration();
       }
 
       const prompt = buildDoubtSolverPrompt({
@@ -259,7 +289,12 @@ export function createGeminiService(config: AppConfig): GeminiService {
           model: config.geminiModel,
           contents: [
             READ_PHOTO_PROMPT +
-              JSON.stringify({ chapter: input.chapterName, question: input.questionText, answer }),
+              JSON.stringify({
+                chapter: input.chapterName,
+                question: input.questionText,
+                answer,
+                imageEvidence,
+              }),
             photo,
           ],
           config: {
@@ -289,7 +324,7 @@ export function createGeminiService(config: AppConfig): GeminiService {
 
     async transcribeAudio(input) {
       if (!ai) {
-        throw new Error('GEMINI_API_KEY is not configured on the backend');
+        throw new MissingAiConfiguration();
       }
 
       const baseMime = input.mimeType.split(';')[0].trim();
@@ -338,43 +373,53 @@ export function createGeminiService(config: AppConfig): GeminiService {
     async synthesizeSpeech({ text, language }) {
       try {
         if (!ai) throw new Error('TTS unavailable');
-        const response = await ai.models.generateContent({
-          model: config.geminiTtsModel,
-          contents: [speechPart(text, language)],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: 'Kore',
+        const audioChunks: Buffer[] = [];
+        for (const chunk of splitSpeechText(text)) {
+          const response = await ai.models.generateContent({
+            model: config.geminiTtsModel,
+            contents: [speechPart(chunk, language)],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: {
+                    voiceName: config.ttsVoices[language],
+                  },
                 },
               },
             },
-          },
-        });
+          });
 
-        const candidate = response.candidates?.[0];
-        if (candidate?.finishReason !== 'STOP') throw new Error('Incomplete speech');
-        const audio = candidate.content?.parts?.find((part) => part.inlineData)?.inlineData;
-        if (!audio?.data || !audio.mimeType) throw new Error('Empty speech audio');
+          const candidate = response.candidates?.[0];
+          if (candidate?.finishReason !== 'STOP') throw new Error('Incomplete speech');
+          const audio = candidate.content?.parts?.find((part) => part.inlineData)?.inlineData;
+          if (!audio?.data || !audio.mimeType) throw new Error('Empty speech audio');
+          audioChunks.push(playableAudio(audio.data, audio.mimeType));
+        }
+        const mergedAudio =
+          audioChunks.length === 1 ? audioChunks[0] : mergeSpeechAudio(audioChunks);
         return {
-          audioBase64: playableAudio(audio.data, audio.mimeType).toString('base64'),
+          audioBase64: mergedAudio.toString('base64'),
           mimeType: 'audio/wav',
           fallbackRecommended: false,
         };
-      } catch {
+      } catch (error) {
+        const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : null;
+        const reason = status === 429
+          ? 'Speech generation is temporarily rate-limited; using device speech instead.'
+          : 'Complete speech could not be prepared; using device speech instead.';
         return {
           audioBase64: null,
           mimeType: null,
           fallbackRecommended: true,
-          reason: 'TTS service unavailable; using browser TTS fallback.',
+          reason,
         };
       }
     },
 
     async generateQuiz(input) {
       if (!ai) {
-        throw new Error('GEMINI_API_KEY is not configured on the backend');
+        throw new MissingAiConfiguration();
       }
 
       const prompt = buildQuizPrompt(input);
@@ -392,25 +437,30 @@ export function createGeminiService(config: AppConfig): GeminiService {
         throw new Error('Empty quiz response from Gemini');
       }
 
-      const parsedJson: unknown = JSON.parse(rawText);
-      const validated = QuizSchema.safeParse(parsedJson);
-      if (!validated.success) {
-        throw new Error('Malformed quiz JSON from Gemini');
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch {
+        throw new InvalidQuizContent('json');
       }
+      const validated = QuizSchema.safeParse(parsedJson);
+      if (!validated.success) throw new InvalidQuizContent('schema');
 
       const answerMarker =
         /[✓✔✅]|\((?:correct|सही|சரி)\)|(?:correct answer|answer|सही उत्तर|सही जवाब|sahi jawab|சரியான விடை)\s*[:=]/iu;
       return validated.data.questions.map(({ chapterEvidence, ...item }) => {
         const visible = [item.question, ...item.options];
+        if (!containsEvidence(input.chapterText, chapterEvidence))
+          throw new InvalidQuizContent('evidence');
         if (
-          !containsEvidence(input.chapterText, chapterEvidence) ||
           !hasExpectedScript(item.question, input.language) ||
-          !hasExpectedScript(item.explanation, input.language) ||
-          containsInlineCitation([...visible, item.explanation]) ||
-          visible.some((line) => answerMarker.test(line))
-        ) {
-          throw new Error('Invalid quiz content');
-        }
+          !hasExpectedScript(item.explanation, input.language)
+        )
+          throw new InvalidQuizContent('language');
+        if (containsInlineCitation([...visible, item.explanation]))
+          throw new InvalidQuizContent('citation');
+        if (visible.some((line) => answerMarker.test(line)))
+          throw new InvalidQuizContent('answer-marker');
         return item;
       });
     },

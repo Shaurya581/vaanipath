@@ -43,6 +43,16 @@ describe('4-Language i18n & LanguageSelector', () => {
     expect(taKeys).toEqual(enKeys);
   });
 
+  it('describes VaaniPath as a general study companion in every homepage language', () => {
+    for (const dictionary of [en, hi, hinglish, ta]) {
+      expect(dictionary.landing.heroSubtitle).toMatch(/notes|नोट्स|notes|குறிப்புகள்/i);
+      expect(dictionary.landing.heroSubtitle).toMatch(/PDF|pdf/i);
+      expect(dictionary.landing.heroSubtitle).not.toMatch(/NCERT|Class 7|कक्षा 7|வகுப்பு 7/i);
+      expect(dictionary.landing.explanation).toContain('VaaniPath');
+      expect(dictionary.landing.explanation).toMatch(/notes|नोट्स|குறிப்புகள்/i);
+    }
+  });
+
   it('switches UI text immediately across English, Hindi, Hinglish, and Tamil', async () => {
     localStorage.clear();
     const user = userEvent.setup();
@@ -56,15 +66,15 @@ describe('4-Language i18n & LanguageSelector', () => {
     expect(screen.getByTestId('active-lang')).toHaveTextContent('en');
     expect(screen.getByTestId('hero-title')).toHaveTextContent(en.landing.heroTitle);
 
-    await user.click(screen.getByRole('button', { name: /हिन्दी/i }));
+    await user.selectOptions(screen.getByRole('combobox'), 'hi');
     expect(screen.getByTestId('active-lang')).toHaveTextContent('hi');
     expect(screen.getByTestId('hero-title')).toHaveTextContent(hi.landing.heroTitle);
 
-    await user.click(screen.getByRole('button', { name: /Hinglish/i }));
+    await user.selectOptions(screen.getByRole('combobox'), 'hinglish');
     expect(screen.getByTestId('active-lang')).toHaveTextContent('hinglish');
     expect(screen.getByTestId('hero-title')).toHaveTextContent(hinglish.landing.heroTitle);
 
-    await user.click(screen.getByRole('button', { name: /தமிழ்/i }));
+    await user.selectOptions(screen.getByRole('combobox'), 'ta');
     expect(screen.getByTestId('active-lang')).toHaveTextContent('ta');
     expect(screen.getByTestId('hero-title')).toHaveTextContent(ta.landing.heroTitle);
   });

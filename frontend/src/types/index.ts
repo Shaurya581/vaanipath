@@ -28,6 +28,25 @@ const answer = z.object({
   importantConcepts: z.array(text),
   textbookReference: text.nullable(),
   isAvailableInText: z.boolean(),
+  evidenceStatus: z.enum(['supported', 'not_found', 'unclear']).optional(),
+  outsideMaterialExplanation: text.nullable().optional(),
+  needsClearerUpload: z.boolean().optional(),
+});
+
+const studyContext = z.object({
+  classLevel: z.string().max(40).optional(),
+  subject: z.string().max(80).optional(),
+  board: z.string().max(80).optional(),
+  chapter: z.string().max(120).optional(),
+});
+const studyResource = z.object({
+  resourceId: text,
+  displayName: text,
+  mimeType: text,
+  sizeBytes: count,
+  pageCount: count.nullable(),
+  status: z.literal('ready'),
+  createdAt: timestamp,
 });
 
 const summary = z.object({
@@ -41,6 +60,8 @@ const question = summary.extend({
   userId: text,
   textbookReference: text.nullable(),
   aiResponse: answer,
+  studyContext: studyContext.optional(),
+  resourceReferences: z.array(z.object({ displayName: text, mimeType: text })).optional(),
 });
 const quizQuestion = z.object({
   id: text,
@@ -61,12 +82,26 @@ export const responses = {
     demoModeEnabled: z.boolean(),
     firebaseConfigured: z.boolean(),
     geminiConfigured: z.boolean(),
+    sampleAnswers: z.boolean().optional(),
   }),
   demo: demoSession.extend({ user: user.extend({ isDemo: z.literal(true) }) }),
   profile: z.object({ user }),
   logout: z.object({ ok: z.literal(true) }),
   question,
+  studySession: z.object({
+    sessionId: text,
+    context: studyContext,
+    resources: z.array(studyResource),
+    createdAt: timestamp,
+  }),
+  studyResource: z.object({ resource: studyResource }),
+  studySummary: z.object({ summary: text.max(900), subject: z.string().max(100), topic: z.string().max(120) }),
   history: z.object({ questions: z.array(question) }),
+  reading: z.object({
+    text: z.string().max(20000),
+    original: z.string().max(20000).optional(),
+    provider: z.enum(['mac', 'gemini']),
+  }),
   transcript: z.object({ transcript: text, language }),
   speech: z.discriminatedUnion('fallbackRecommended', [
     z.object({

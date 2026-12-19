@@ -4,6 +4,7 @@ coverage/
 *.tsbuildinfo
 .env*
 !.env.example
+backend/env
 *.pem
 *serviceAccount*.json
 *firebase-adminsdk*.json

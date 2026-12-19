@@ -99,3 +99,30 @@ it('resolves a current bearer on each request and leaves multipart boundaries to
   expect(headers.map((h) => h.get('Authorization'))).toEqual(['Bearer first', 'Bearer second']);
   expect(headers[0].has('Content-Type')).toBe(false);
 });
+
+it('reports missing AI configuration only for its documented status and code', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({ code: 'AI_NOT_CONFIGURED', error: 'private' }, { status: 503 })
+  );
+  await expect(apiClient.transcribeAudio('id', new Blob(), 'en')).rejects.toMatchObject({
+    status: 503,
+    code: 'AI_NOT_CONFIGURED',
+  });
+});
+it('rejects a transcript returned for another language', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({ transcript: 'What?', language: 'en' })
+  );
+  await expect(apiClient.transcribeAudio('id', new Blob(), 'ta')).rejects.toMatchObject({
+    code: 'INVALID_RESPONSE',
+  });
+});
+
+it('reports a silent microphone separately from recording permission', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    Response.json({ code: 'NO_AUDIO' }, { status: 422 })
+  );
+  await expect(apiClient.transcribeAudio('id', new Blob(), 'hi')).rejects.toMatchObject({
+    code: 'NO_AUDIO',
+  });
+});

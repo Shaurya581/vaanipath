@@ -1,0 +1,10 @@
+#!/bin/sh
+# Informational only. Never run downloaded code or change the worktree.
+for app in backend frontend; do
+  if ! git diff --quiet ORIG_HEAD HEAD -- "$app/package-lock.json"; then
+    echo "Dependencies changed. Review $app/package-lock.json before running npm ci in $app."
+  fi
+done
+if [ "$(uname -s)" = Darwin ] && ! git diff --quiet ORIG_HEAD HEAD -- backend/native/ReadNotes.swift backend/package-lock.json; then
+  echo 'For local OCR, review the helper and run npm --prefix backend run ocr:setup after dependency installation.'
+fi

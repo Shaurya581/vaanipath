@@ -1,0 +1,6 @@
+torch==2.16.0
+torchaudio==2.11.1
+transformers==5.27.1
+huggingface-hub==2.8.0
+numpy==2.5.5
+miocodec @ git+https://github.com/Aratako/MioCodec@f41765d4d6f48649461fbb0c67add80169ce0f00

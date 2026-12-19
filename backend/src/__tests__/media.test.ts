@@ -50,6 +50,8 @@ describe('recording validation', () => {
     ['audio/webm;codecs=opus', 'tone.webm'],
     ['video/webm', 'tone.webm'],
     ['audio/wav', 'tone.wav'],
+    ['audio/wave', 'tone.wav'],
+    ['audio/x-wav', 'tone.wav'],
     ['audio/ogg', 'tone.ogg'],
     ['audio/mp3', 'tone.mp3'],
     ['audio/mpeg', 'tone.mp3'],

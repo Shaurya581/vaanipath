@@ -73,7 +73,7 @@ export function ImageUploader({
         <>
           <button
             type="button"
-            className="min-h-44 p-5 rounded-xl border-2 border-dashed border-teal-dark bg-teal-50 hover:bg-teal-100 text-teal-dark font-bold flex flex-col gap-3 justify-center items-center"
+            className="min-h-48 flex-1 p-5 rounded-2xl border border-dashed border-teal-dark bg-teal-50 hover:bg-teal-100 text-teal-dark font-bold flex flex-col gap-3 justify-center items-center"
             onClick={() => upload.current?.click()}
           >
             <ImagePlus size={38} />
