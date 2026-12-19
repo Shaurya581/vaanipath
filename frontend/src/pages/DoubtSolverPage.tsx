@@ -378,7 +378,7 @@ export function DoubtSolverPage() {
                     const ready = isReady(resource);
                     const id = ready ? resource.resourceId : resource.localId;
                     return (
-                      <li className="flex min-w-0 items-center gap-3 py-3" key={id}>
+                      <li className="flex flex-wrap min-w-0 items-center gap-3 py-3" key={id}>
                         {resource.previewUrl ? (
                           <img src={resource.previewUrl} alt={t('doubtSolver.imagePreview')} className="h-12 w-12 shrink-0 rounded-md border border-border object-cover" />
                         ) : <FileText aria-hidden="true" className="h-6 w-6 shrink-0 text-teal-dark" />}

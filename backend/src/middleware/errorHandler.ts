@@ -1,4 +1,4 @@
-import { MissingAiConfiguration } from '../services/providerError.js';
+import { InvalidQuizContent, MissingAiConfiguration } from '../services/providerError.js';
 import type { ErrorRequestHandler, Response } from 'express';
 import multer from 'multer';
 import { HttpError } from './upload.js';
@@ -22,12 +22,30 @@ export function sendError(res: Response, status: number, error: string) {
   res.status(status).json({ code: codes[status] ?? codes[500], error });
 }
 
+// Only Google's fixed reason codes are kept. The rest of the reply can repeat private text.
+function providerReason(message = '') {
+  const find = (name: string) => new RegExp(`"${name}":\\s*"([A-Z_]{3,60})"`).exec(message)?.[1];
+  return find('reason') ?? find('status');
+}
+
 export function providerFailure(res: Response, error: unknown) {
   if (error instanceof MissingAiConfiguration) {
     res.status(503).json({ code: 'AI_NOT_CONFIGURED', error: 'AI service is not configured.' });
     return;
   }
-  const cause = error as { name?: string; status?: number };
+  const cause = error as { name?: string; status?: number; message?: string };
+  const reason = providerReason(cause?.message);
+  // Rejected quiz drafts are our own rule and are logged where they are checked.
+  if (!(error instanceof InvalidQuizContent))
+    console.error('[gemini] request failed', { status: cause?.status, reason: reason ?? cause?.name });
+  if (reason?.startsWith('API_KEY_') || cause?.status === 401 || cause?.status === 403) {
+    res.status(503).json({ code: 'AI_NOT_CONFIGURED', error: 'The AI key was refused.' });
+    return;
+  }
+  if (cause?.status === 429) {
+    sendError(res, 429, 'The AI limit is used up for now. Please retry later.');
+    return;
+  }
   if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError' || cause?.status === 504) {
     sendError(res, 504, 'Service timed out');
   } else {

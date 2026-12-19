@@ -375,11 +375,14 @@ describe('quiz drafts that fail validation', () => {
     ]);
   });
 
-  it.each([429, 503])('does not repeat a provider %i failure', async (status) => {
+  it.each([
+    [429, 429],
+    [503, 502],
+  ])('does not repeat a provider %i failure', async (status, answered) => {
     const draft = vi
       .fn<GeminiService['generateQuiz']>()
       .mockRejectedValue(Object.assign(new Error('provider'), { status }));
-    expect((await generate(draft)).status).toBe(502);
+    expect((await generate(draft)).status).toBe(answered);
     expect(draft).toHaveBeenCalledOnce();
   });
 });
