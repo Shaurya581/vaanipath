@@ -120,7 +120,9 @@ export function createConfiguredApp(config: AppConfig = env): Express {
 const isEntrypoint = process.argv[1] === fileURLToPath(import.meta.url);
 if (isEntrypoint) {
   const app = createConfiguredApp();
-  const server = app.listen(env.port, () => {
+  // Hosts reach the container from outside. Elsewhere the server keeps its usual address.
+  const host = env.nodeEnv === 'production' ? { host: '0.0.0.0' } : {};
+  const server = app.listen({ port: env.port, ...host }, () => {
     console.log(`VaaniPath backend listening on http://localhost:${env.port} (answers: ${env.aiMode})`);
   });
   server.headersTimeout = 10_000;

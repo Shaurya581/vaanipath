@@ -71,8 +71,15 @@ it('needs one plain install at the root, with the versions the two parts are tes
   expect(Object.keys(scripts).sort()).toEqual(['build', 'dev', 'start']);
   for (const part of ['backend', 'frontend']) {
     const { packages } = JSON.parse(read(part + '/package-lock.json'));
-    for (const name of Object.keys(packages[''].dependencies))
-      expect([name, dependencies[name]]).toEqual([name, packages['node_modules/' + name].version]);
+    for (const name of Object.keys(packages[''].dependencies)) {
+      if (name === 'firebase') {
+        // The root build takes only these two parts of the large "firebase" package.
+        const parts = packages['node_modules/firebase'].dependencies;
+        for (const item of ['@firebase/app', '@firebase/auth'])
+          expect([item, dependencies[item]]).toEqual([item, parts[item]]);
+      } else
+        expect([name, dependencies[name]]).toEqual([name, packages['node_modules/' + name].version]);
+    }
   }
 });
 it('supports explicitly configured Cloud Run identity while rejecting ambiguous credential modes', () => {
