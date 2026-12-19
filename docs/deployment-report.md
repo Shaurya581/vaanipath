@@ -38,6 +38,8 @@ The spoken questions were recordings played into Chrome as its microphone. Hindi
 
 The Tamil answer used the device's own voice because the free Gemini voice was not available, most likely because the day's free limit was used up. Earlier the same day, the Gemini voice read a Tamil answer to the end on a local copy of the release.
 
+The main model's daily limit ran out later that day during testing, so the app was published again with a backup model. With the main model's limit reached, the four-language checks were repeated on the live address without the voice. All passed. Two Hindi checks were refused at first, because the test itself went over 15 requests a minute, and passed when repeated. One of the 12 quiz questions, in Hindi, was poorly worded.
+
 Automated tests use simulated Gemini replies: 311 backend tests passed with 1 skipped, and 101 frontend tests passed.
 
 ## Known limits
@@ -46,7 +48,7 @@ Automated tests use simulated Gemini replies: 311 backend tests passed with 1 sk
 - The source check is strict. One Tamil question that the notes did cover was first shown as not confirmed. The same question was answered correctly in three repeat tries.
 - Gemini is sometimes busy. The app retries for up to 25 seconds, so some answers and quizzes take longer.
 - The free Gemini plan allows only about 10 spoken answers a day for all visitors together. After that the visitor's device reads the answer.
-- The free plan allows 500 requests a day and 15 a minute for each of the two text models, for all visitors together. When both limits are reached, the app asks the visitor to wait and try again.
+- The free plan allows 500 requests a day and 15 a minute for each of the two text models, for all visitors together. When both limits are reached, the app asks the visitor to wait and try again. The daily limits reset at midnight Pacific time.
 - The teacher page counts real, anonymous guest questions. It recognises only plant-nutrition topics by name and shows the rest as "General question".
 
 ## Not tested
