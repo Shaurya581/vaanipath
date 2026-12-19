@@ -1,4 +1,4 @@
-import { buildAnalytics, missedConcepts } from './analytics.js';
+import { buildAnalytics, missedConcepts, type Summary } from './analytics.js';
 import { evaluateQuiz, type Submission } from './quizScoring.js';
 import { createDemoSessions } from './demoSessions.js';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -37,14 +37,23 @@ export interface FirestoreService {
 
 export function createFirestoreService(
   db: Firestore | null,
-  demoStore: DemoStore
+  demoStore: DemoStore,
+  { liveDemoAnalytics = false } = {}
 ): FirestoreService {
   function database(): Firestore {
     if (!db) throw new Error('Firebase storage unavailable');
     return db;
   }
 
-  const seedQuestions = [...demoStore.questions.values()];
+  // Guest teachers see the labelled sample figures, or the real activity of guests once Gemini is
+  // on. Only what the report needs is kept: no account, question, answer or typed chapter name.
+  const guestQuestions: Summary[] = liveDemoAnalytics ? [] : [...demoStore.questions.values()];
+  const guestMistakes: string[] = [];
+  function remember<T>(list: T[], ...items: T[]) {
+    if (!liveDemoAnalytics) return;
+    list.push(...items);
+    if (list.length > 1000) list.splice(0, list.length - 1000);
+  }
   return {
     sessions: createDemoSessions(demoStore),
     async getUser(userId, isDemo = false) {
@@ -97,6 +106,14 @@ export function createFirestoreService(
       }
       if (isDemo && !demoStore.users.has(question.userId)) throw new Error('Demo session ended');
       demoStore.questions.set(question.questionId, question);
+      const { questionId, chapterId, language, createdAt, aiResponse } = question;
+      remember(guestQuestions, {
+        questionId,
+        chapterId: demoStore.chapters.has(chapterId) ? chapterId : 'uploaded',
+        language,
+        createdAt,
+        aiResponse: { importantConcepts: aiResponse.importantConcepts },
+      });
       return question;
     },
 
@@ -160,13 +177,15 @@ export function createFirestoreService(
       // No await between the read and write in this process-local store.
       const quiz = demoStore.quizzes.get(quizId);
       const result = evaluateQuiz(quiz, userId, answers);
-      if (quiz && result.status === 200)
+      if (quiz && result.status === 200) {
         demoStore.quizzes.set(quizId, { ...quiz, score: result.score });
+        remember(guestMistakes, ...missedConcepts(quiz, answers));
+      }
       return result;
     },
 
     async getTeacherAnalytics(isDemo, classroomId) {
-      if (isDemo) return buildAnalytics(seedQuestions, demoStore.chapters, []);
+      if (isDemo) return buildAnalytics(guestQuestions, demoStore.chapters, guestMistakes);
       if (!db || !classroomId) throw new Error('Classroom assignment required');
       const [questions, quizzes] = await Promise.all([
         db

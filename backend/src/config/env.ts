@@ -21,6 +21,8 @@ const EnvSchema = z.object({
   FIREBASE_CLIENT_EMAIL: z.string().optional().default(''),
   FIREBASE_PRIVATE_KEY: z.string().optional().default(''),
   ENABLE_DEMO_MODE: z.enum(['true', 'false']).optional(),
+  // How many proxies stand in front of the server. Cloud Run opened directly is 1.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(1).default(0),
 });
 
 export interface AppConfig {
@@ -39,6 +41,7 @@ export interface AppConfig {
   geminiConfigured: boolean;
   firebaseConfigured: boolean;
   demoModeEnabled: boolean;
+  trustProxyHops: number;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -84,6 +87,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppConfig {
         firebaseClientEmail.length > 0 &&
         firebasePrivateKey.length > 0),
     demoModeEnabled,
+    trustProxyHops: parsed.TRUST_PROXY_HOPS,
   };
 }
 

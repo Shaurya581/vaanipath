@@ -203,6 +203,61 @@ describe('GET /api/teacher/analytics', () => {
   });
 });
 
+it('shows guest teachers real anonymous activity, never sample figures, when Gemini is on', async () => {
+  const { createDemoStore } = await import('../services/demoStore.js');
+  const { createFirestoreService } = await import('../services/firestoreService.js');
+  const service = createFirestoreService(null, createDemoStore(), { liveDemoAnalytics: true });
+  expect((await service.getTeacherAnalytics(true)).totalQuestions).toBe(0);
+
+  const { user, token } = service.sessions.issue('student', 'ta');
+  await service.saveQuestion(
+    {
+      questionId: 'q_live',
+      userId: user.userId,
+      chapterId: 'My private chapter',
+      questionText: 'private question',
+      language: 'ta',
+      textbookReference: null,
+      aiResponse: {
+        directAnswer: 'private answer',
+        stepByStepExplanation: [],
+        importantConcepts: ['Photosynthesis'],
+        textbookReference: null,
+        isAvailableInText: true,
+      },
+      createdAt: new Date().toISOString(),
+    },
+    true
+  );
+  await service.saveQuiz(
+    {
+      quizId: 'quiz_live',
+      userId: user.userId,
+      chapterId: 'My private chapter',
+      language: 'ta',
+      questions: ['a', 'b', 'c'].map((id) => ({
+        id,
+        question: 'What do leaves use?',
+        options: ['Chlorophyll', 'Sand', 'Salt', 'Iron'],
+        correctIndex: 0,
+        explanation: 'Leaves use it.',
+      })),
+      score: null,
+      createdAt: new Date().toISOString(),
+    },
+    true
+  );
+  await service.submitQuiz('quiz_live', user.userId, [0, 1, 0], true);
+  // The totals stay after the student leaves, without anything that identifies them.
+  service.sessions.revoke(token);
+  const report = await service.getTeacherAnalytics(true);
+  expect(report.totalQuestions).toBe(1);
+  expect(report.topDoubts[0]).toMatchObject({ topic: 'Photosynthesis', count: 1 });
+  expect(report.misunderstoodConcepts).toEqual([{ concept: 'Chlorophyll', count: 1 }]);
+  expect(JSON.stringify(report)).not.toMatch(/private/);
+  expect(JSON.stringify(report)).not.toContain(user.userId);
+});
+
 it('commits only one of two simultaneous submissions', async () => {
   const { createQuizzesRouter } = await import('../routes/quizzes.js');
   const { createDemoStore } = await import('../services/demoStore.js');

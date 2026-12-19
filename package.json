@@ -1,0 +1,13 @@
+{
+  "name": "vaanipath",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Runs the browser app and its API as one server, for hosts that start from the repository root.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "postinstall": "npm ci --prefix backend --include=dev --include=optional && npm ci --prefix frontend --include=dev",
+    "build": "npm run build --prefix frontend && npm run build --prefix backend",
+    "dev": "npm run build && npm start",
+    "start": "NODE_ENV=production AI_MODE=gemini ENABLE_DEMO_MODE=true TRUST_PROXY_HOPS=1 PORT=${PORT:-3000} node backend/dist/index.js"
+  }
+}

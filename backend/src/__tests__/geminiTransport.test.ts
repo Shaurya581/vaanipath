@@ -112,6 +112,75 @@ describe('Gemini SDK requests', () => {
   });
 });
 
+describe('a busy provider', () => {
+  function replies(...statuses: number[]) {
+    vi.useFakeTimers();
+    const sent = vi.fn(async () => {
+      const status = statuses.shift() ?? 200;
+      return status === 200
+        ? Response.json({
+            candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'What is rain?' }] } }],
+          })
+        : Response.json({ error: { code: status, message: 'provider detail' } }, { status });
+    });
+    vi.stubGlobal('fetch', sent);
+    const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
+    const result = service.transcribeAudio({ ...audio, language: 'en' }).then(
+      ({ transcript }) => transcript,
+      (error: { status?: number }) => error.status
+    );
+    return { sent, result };
+  }
+
+  it.each([[[503]], [[503, 503]], [[503, 503, 503, 503]]])('tries again after %j', async (statuses) => {
+    const { sent, result } = replies(...statuses);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await result).toBe('What is rain?');
+    expect(sent).toHaveBeenCalledTimes(statuses.length + 1);
+  });
+
+  it('gives up after five tries', async () => {
+    const { sent, result } = replies(503, 503, 503, 503, 503, 503);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await result).toBe(503);
+    expect(sent).toHaveBeenCalledTimes(5);
+  });
+
+  it('tries again after a slow busy reply, within the normal 25 seconds in total', async () => {
+    vi.useFakeTimers();
+    const paths: string[] = [];
+    vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+      paths.push(new URL(url).pathname);
+      return new Promise<Response>((resolve, reject) => {
+        if (paths.length === 1)
+          setTimeout(() => resolve(Response.json({ error: { code: 503 } }, { status: 503 })), 4_000);
+        // The second request hangs until the app stops it.
+        else init.signal!.addEventListener('abort', () => reject(new DOMException('stop', 'AbortError')));
+      });
+    });
+    const started = Date.now();
+    let took = 0;
+    const result = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }))
+      .transcribeAudio({ ...audio, language: 'en' })
+      .catch((error: Error) => {
+        took = Date.now() - started;
+        return error.name;
+      });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await result).toBe('AbortError');
+    expect(took).toBe(25_000);
+    expect(new Set(paths)).toEqual(new Set(['/v1beta/models/gemini-3.5-flash-lite:generateContent']));
+    expect(paths).toHaveLength(2);
+  });
+
+  it.each([400, 403, 429, 500])('never repeats a %i', async (status) => {
+    const { sent, result } = replies(status);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await result).toBe(status);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('speech recognition', () => {
   it('transliterates Hindi tokens in place without losing the English or Hindi part of Hinglish', async () => {
     const { service, requests } = setup(

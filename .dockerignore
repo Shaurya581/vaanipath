@@ -6,6 +6,17 @@
 !backend/tsconfig.build.json
 !backend/src/
 !backend/src/**
+!backend/voice/
+!backend/voice/recordings/
+!backend/voice/recordings/**
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
 !firebase/
 !firebase/seed/
 !firebase/seed/chapters.json

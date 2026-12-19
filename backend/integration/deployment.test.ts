@@ -21,6 +21,49 @@ it('packages the chapter data alongside the production backend and excludes loca
   expect(docker).toContain('COPY firebase/seed');
   expect(docker).toContain('USER node');
   expect(read('.dockerignore').split('\n')).toContain('**/.env*');
+  // Demo answers are matched and spoken with these files.
+  expect(docker).toContain('COPY backend/voice/recordings ./voice/recordings');
+  expect(read('.dockerignore').split('\n')).toContain('!backend/voice/recordings/**');
+});
+it('puts the browser app in the container and uploads only what the build needs', () => {
+  expect(read('Dockerfile')).toContain('COPY --from=web /app/frontend/dist /app/frontend/dist');
+  const rules = (path: string) =>
+    read(path).split('\n').filter((line) => line && !line.startsWith('#'));
+  const upload = rules('.gcloudignore');
+  expect(upload.filter((line) => line !== '!Dockerfile' && line !== '!.dockerignore')).toEqual(
+    rules('.dockerignore')
+  );
+  expect(upload).toEqual(expect.arrayContaining(['!Dockerfile', '!.dockerignore', '**/.env*']));
+});
+it('publishes live Gemini answers with the key in Secret Manager', () => {
+  const script = read('deploy/cloud-run.sh');
+  const settings = Object.fromEntries(
+    /--set-env-vars "([^"]+)"/.exec(script)![1].split(',').map((pair) => pair.split('='))
+  );
+  expect(settings).not.toHaveProperty('GEMINI_API_KEY');
+  expect(script).toContain('--set-secrets "GEMINI_API_KEY=');
+  expect(script).toContain('--max-instances 1 ');
+  const config = loadEnv({ ...settings, GEMINI_API_KEY: 'test-only' });
+  expect(config).toMatchObject({
+    nodeEnv: 'production',
+    aiMode: 'gemini',
+    demoModeEnabled: true,
+    trustProxyHops: 1,
+  });
+});
+it('starts the same live release from the repository root', () => {
+  const { start } = JSON.parse(read('package.json')).scripts;
+  const settings = Object.fromEntries(
+    [...start.matchAll(/([A-Z_]+)=(\w+)/g)].map(([, name, value]) => [name, value])
+  );
+  expect(start).toMatch(/ PORT=\$\{PORT:-3000\} node backend\/dist\/index\.js$/);
+  expect(settings).not.toHaveProperty('GEMINI_API_KEY');
+  expect(loadEnv(settings)).toMatchObject({
+    nodeEnv: 'production',
+    aiMode: 'gemini',
+    demoModeEnabled: true,
+    trustProxyHops: 1,
+  });
 });
 it('supports explicitly configured Cloud Run identity while rejecting ambiguous credential modes', () => {
   const settings = { NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'demo-vaanipath' };
@@ -66,6 +109,9 @@ it('links the Cloud Run template to Hosting without embedding a private key', ()
   const container = spec.containers[0];
   expect(container.env).toContainEqual({ name: 'ENABLE_DEMO_MODE', value: 'false' });
   expect(container.env).toContainEqual({ name: 'FIREBASE_USE_ADC', value: 'true' });
+  // Whoever releases must choose. Left as it is, the server refuses to start.
+  const mode = container.env.find(({ name }: { name: string }) => name === 'AI_MODE').value;
+  expect(() => loadEnv({ AI_MODE: mode })).toThrow();
   expect(container.env).toContainEqual({
     name: 'GEMINI_API_KEY',
     valueFrom: { secretKeyRef: { name: 'vaanipath-gemini', key: '1' } },

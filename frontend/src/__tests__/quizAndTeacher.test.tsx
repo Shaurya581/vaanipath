@@ -112,6 +112,7 @@ for (const { code } of LANGUAGES) {
     await screen.findByText(t('teacher.totalQuestions'));
     for (const key of ['topDoubts', 'chapterDist', 'misunderstood', 'recentQuestions'])
       expect(screen.getByText(t('teacher.' + key))).toBeVisible();
+    expect(screen.getByText(t('teacher.sampleChapter'))).toBeVisible();
     for (const key of ['Photosynthesis', 'Chlorophyll', 'Stomata'])
       expect(screen.getByText(t('topics.' + key))).toBeVisible();
     expect(screen.getAllByText('27').length).toBeGreaterThan(0);

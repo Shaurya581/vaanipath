@@ -33,15 +33,15 @@
   },
   "auth": {
     "title": "VaaniPath mein Swagat hai",
-    "subtitle": "Sign in karein ya turant demo session start karein.",
+    "subtitle": "Turant shuru karein. Account ki zaroorat nahi hai.",
     "emailLabel": "Email Address",
     "passwordLabel": "Password",
     "signInBtn": "Email se Sign In Karein",
     "googleBtn": "Google se Continue Karein",
     "demoDivider": "Ya turant try karein",
-    "demoStudent": "Demo Student · Sample lesson",
-    "demoTeacher": "Demo Teacher",
-    "firebaseUnavailable": "Firebase client configure nahi hai. Neeche Demo Student ya Demo Teacher mode use karein.",
+    "demoStudent": "Student ke roop mein continue karein",
+    "demoTeacher": "Teacher ke roop mein continue karein",
+    "firebaseUnavailable": "Guest student ya teacher ke roop mein continue karein.",
     "signInOnly": "Padhai jaari rakhne ke liye sign in karein.",
     "unavailable": "Abhi sign in nahi ho sakta. Thodi der baad phir try karein.",
     "signInFailed": "Sign in nahi hua. Apni details check karke phir try karein.",
@@ -155,6 +155,7 @@
     "loading": "Analytics load ho raha hai...",
     "noData": "Abhi tak koi student doubt record nahi hua hai.",
     "empty": "Abhi koi data nahi hai.",
+    "sampleChapter": "Sample lesson",
     "otherChapter": "Doosra chapter"
   },
   "common": {

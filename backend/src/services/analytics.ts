@@ -23,7 +23,7 @@ export function missedConcepts(quiz: QuizRecord, answers: number[]) {
   });
 }
 
-type Summary = Pick<QuestionRecord, 'questionId' | 'chapterId' | 'language' | 'createdAt'> & {
+export type Summary = Pick<QuestionRecord, 'questionId' | 'chapterId' | 'language' | 'createdAt'> & {
   aiResponse: Pick<QuestionRecord['aiResponse'], 'importantConcepts'>;
 };
 

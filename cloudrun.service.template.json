@@ -15,6 +15,7 @@
           "env": [
             { "name": "NODE_ENV", "value": "production" },
             { "name": "ENABLE_DEMO_MODE", "value": "false" },
+            { "name": "AI_MODE", "value": "SAMPLE_OR_GEMINI" },
             { "name": "FIREBASE_USE_ADC", "value": "true" },
             { "name": "FIREBASE_PROJECT_ID", "value": "PROJECT_ID" },
             { "name": "FRONTEND_ORIGIN", "value": "https://PROJECT_ID.web.app" },

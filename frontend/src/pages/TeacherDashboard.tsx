@@ -77,7 +77,7 @@ function Report({ data }: { data: TeacherAnalytics }) {
             rows={data.chapterDistribution.map((c) => ({
               label: t(
                 c.chapterId === 'class7-science-ch1'
-                  ? 'dashboard.chapterName'
+                  ? 'teacher.sampleChapter'
                   : 'teacher.otherChapter'
               ),
               count: c.count,

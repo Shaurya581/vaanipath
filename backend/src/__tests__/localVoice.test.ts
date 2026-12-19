@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createLocalVoice, type LocalVoice } from '../services/localVoice.js';
 import type { GeminiService } from '../services/geminiService.js';
-import { createSampleAi, withNaturalVoice } from '../services/sampleAi.js';
+import { createSampleAi, withNaturalVoice, withPreparedSpeech } from '../services/sampleAi.js';
+import type { StudyQuestionSolver } from '../services/studyQuestionSolver.js';
 
 // Stands in for the real helper. Each sentence becomes one sample holding the request number.
 const HELPER = `
@@ -132,4 +133,26 @@ it('keeps the natural voice when Gemini answers, and uses Gemini speech only if 
   expect(samples(Buffer.from(natural.audioBase64!, 'base64')).spoken).toHaveLength(1);
   expect(gemini.synthesizeSpeech).not.toHaveBeenCalled();
   expect((await service.synthesizeSpeech({ text: 'Bad.', language: 'hi' })).audioBase64).toBe('R0VN');
+});
+
+it('gets the voice ready while Gemini works, so speech is there when the student presses Play', async () => {
+  const live = { prepare: vi.fn(), speak: vi.fn(), close: vi.fn() };
+  const answer = { directAnswer: 'One.', stepByStepExplanation: ['Two.', 'Three.'] };
+  const summary = { summary: 'S', subject: '', topic: '' };
+  const solve = vi.fn(async () => answer);
+  const solver = withPreparedSpeech(
+    { summarize: async () => summary, solve } as unknown as StudyQuestionSolver,
+    live
+  );
+  const input = { language: 'hi', questionText: 'Q', context: {}, resources: [] } as const;
+  expect(await solver.summarize({ language: 'hi', resources: [] })).toBe(summary);
+  expect(live.prepare).toHaveBeenLastCalledWith('', 'hi');
+  expect(await solver.solve({ ...input, resources: [] })).toBe(answer);
+  // The same text the answer page sends, so nothing is made twice.
+  expect(live.prepare).toHaveBeenLastCalledWith('One. \nTwo. \nThree.', 'hi');
+
+  live.prepare.mockClear();
+  solve.mockRejectedValueOnce(new Error('provider'));
+  await expect(solver.solve({ ...input, resources: [] })).rejects.toThrow('provider');
+  expect(live.prepare).not.toHaveBeenCalled();
 });

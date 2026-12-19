@@ -210,6 +210,53 @@ describe('study resource grounding', () => {
     expect(payload.contents.flatMap((content) => content.parts).find((part) => part.inlineData)?.inlineData?.mimeType).toBe(mimeType);
   });
 
+  it.each([
+    ['confirms', true, 'Evaporation is when this warm water turns into an invisible gas called water vapour.'],
+    ['does not see', false, 'Evaporation is when cold water turns into ice.'],
+  ] as const)('shortens a long photo quote to 12 words and still needs a check that %s it', async (_name, accepted, observedQuote) => {
+    const photo = resource({ mimeType: 'image/png', text: undefined, displayName: 'photo.png' });
+    const { solver, requests } = setup(
+      supported({
+        evidenceQuote: 'Evaporation is when this warm water turns into an invisible gas called water vapour.',
+      }),
+      JSON.stringify({ verified: true, observedQuote, pageNumber: null })
+    );
+    const answer = await solver.solve({
+      questionText: 'What is evaporation?',
+      language: 'en',
+      context: {},
+      resources: [photo],
+    });
+    expect(requests).toHaveLength(2);
+    const proof = JSON.parse(await requests[1].text()).contents[0].parts[0].text;
+    expect(proof).toContain('"quote":"Evaporation is when this warm water turns into an invisible gas called"');
+    expect(answer.isAvailableInText).toBe(accepted);
+  });
+
+  const tamil = 'ஆவியாதலில் சூடான நீர் நீராவியாக மாறுகிறது. ஒடுங்கலில் நீராவி குளிர்ந்து நீர்த்துளிகளாக மாறுகிறது.';
+  it.each([
+    ['drops a misspelled term', tamil, ['ஆவியாதல்', 'ஒடுதல்', 'ஒடுங்கல்'], ['ஆவியாதல்', 'ஒடுங்கல்']],
+    ['keeps the terms when none can be checked', tamil, ['மேகம்'], ['மேகம்']],
+    ['keeps translated terms for English notes', 'Evaporation turns warm water into water vapour.', ['ஆவியாதல்'], ['ஆவியாதல்']],
+  ])('%s', async (_name, text, importantConcepts, shown) => {
+    const { solver } = setup(
+      supported({
+        directAnswer: 'நீர் நீராவியாக மாறுகிறது.',
+        stepByStepExplanation: ['சூடான நீர் மேலே செல்கிறது.'],
+        importantConcepts,
+        evidenceQuote: text.split('.')[0],
+      })
+    );
+    const answer = await solver.solve({
+      questionText: 'ஆவியாதல் என்றால் என்ன?',
+      language: 'ta',
+      context: {},
+      resources: [resource({ text, buffer: Buffer.from(text) })],
+    });
+    expect(answer.isAvailableInText).toBe(true);
+    expect(answer.importantConcepts).toEqual(shown);
+  });
+
   it('keeps an outside-material explanation separate when the answer is absent', async () => {
     const { solver } = setup(
       supported({

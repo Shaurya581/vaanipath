@@ -157,7 +157,7 @@ export function VoiceRecorder({onText,onBusy}:{onText:(s:string)=>void;onBusy:(b
   {(recording||clip)&&actual&&<p className="text-sm text-muted">{t('mic.active')} · {actual}</p>}
   {recording&&<div>
     <div className="flex gap-3 items-center">
-     <span className="tabular-nums">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')}</span>
+     <span className="tabular-nums shrink-0">{Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')}</span>
      {level!==undefined&&<meter className="w-full" min={0} max={100} value={level} aria-label={t('mic.level')}/>}
     </div>
     {(muted||(elapsed>=2&&level===0))&&<p role="status" className="text-sm text-red-800">{t('mic.quiet')}</p>}

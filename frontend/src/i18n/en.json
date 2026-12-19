@@ -33,15 +33,15 @@
   },
   "auth": {
     "title": "Welcome to VaaniPath",
-    "subtitle": "Sign in or try an instant demo session.",
+    "subtitle": "Start right away. No account is needed.",
     "emailLabel": "Email Address",
     "passwordLabel": "Password",
     "signInBtn": "Sign In with Email",
     "googleBtn": "Continue with Google",
     "demoDivider": "Or try instantly",
-    "demoStudent": "Demo Student · Sample lesson",
-    "demoTeacher": "Demo Teacher",
-    "firebaseUnavailable": "Firebase client is not configured. Use Demo Student or Demo Teacher mode below.",
+    "demoStudent": "Continue as a student",
+    "demoTeacher": "Continue as a teacher",
+    "firebaseUnavailable": "Continue as a guest student or teacher.",
     "signInOnly": "Sign in to keep learning.",
     "unavailable": "Sign-in is unavailable right now. Please try again later.",
     "signInFailed": "Sign-in failed. Check your details and try again.",
@@ -155,6 +155,7 @@
     "loading": "Loading analytics...",
     "noData": "No student doubts recorded yet.",
     "empty": "No data yet.",
+    "sampleChapter": "Sample lesson",
     "otherChapter": "Other chapter"
   },
   "common": {

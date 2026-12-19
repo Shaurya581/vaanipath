@@ -58,7 +58,7 @@ it.each(['student', 'teacher'] as const)(
       );
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole('button', { name: new RegExp('Demo ' + role, 'i') }));
+    await user.click(await screen.findByRole('button', { name: new RegExp('Continue as a ' + role, 'i') }));
     expect(
       await screen.findByText(
         role === 'teacher' ? 'Teacher Dashboard Loaded' : 'Student Dashboard Loaded'
@@ -120,7 +120,7 @@ it('translates a server error live without displaying backend details', async ()
   );
   const user = userEvent.setup();
   mount();
-  await user.click(await screen.findByRole('button', { name: /Demo Teacher/i }));
+  await user.click(await screen.findByRole('button', { name: /Continue as a teacher/i }));
   const alert = await screen.findByRole('alert');
   for (const { code, label } of LANGUAGES) {
     await user.selectOptions(screen.getByRole('combobox'), label);

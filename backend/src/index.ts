@@ -6,6 +6,7 @@ import { env, type AppConfig } from './config/env.js';
 import { initFirebase } from './config/firebase.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { requestLimit, sessionLimit, aiGuard } from './middleware/limits.js';
+import { builtWebApp, webApp } from './middleware/webApp.js';
 import { errorHandler, sendError } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createDoubtsRouter } from './routes/doubts.js';
@@ -19,7 +20,7 @@ import { createDemoStore } from './services/demoStore.js';
 import { createFirestoreService } from './services/firestoreService.js';
 import { createGeminiService, type GeminiService } from './services/geminiService.js';
 import { installedVoice } from './services/localVoice.js';
-import { createSampleAi, withNaturalVoice } from './services/sampleAi.js';
+import { createSampleAi, withNaturalVoice, withPreparedSpeech } from './services/sampleAi.js';
 import { createStudySessionStore } from './services/studySessionStore.js';
 import { createStudyQuestionSolver, type StudyQuestionSolver } from './services/studyQuestionSolver.js';
 
@@ -27,13 +28,16 @@ export interface AppOverrides {
   geminiService?: GeminiService;
   studyQuestionSolver?: StudyQuestionSolver;
   sampleAnswers?: boolean;
+  webRoot?: string;
 }
 
 export function createApp(config: AppConfig = env, overrides: AppOverrides = {}): Express {
   const app = express();
   const firebase = initFirebase(config);
   const demoStore = createDemoStore();
-  const firestoreService = createFirestoreService(firebase.db, demoStore);
+  const firestoreService = createFirestoreService(firebase.db, demoStore, {
+    liveDemoAnalytics: config.aiMode === 'gemini',
+  });
   const studySessionStore = createStudySessionStore();
   const geminiService = overrides.geminiService ?? createGeminiService(config);
   const studyQuestionSolver = overrides.studyQuestionSolver ?? createStudyQuestionSolver(config);
@@ -43,13 +47,15 @@ export function createApp(config: AppConfig = env, overrides: AppOverrides = {})
     firebaseAuth: firebase.auth,
   });
 
+  app.set('trust proxy', config.trustProxyHops);
+  app.disable('x-powered-by');
+  if (overrides.webRoot) app.use(webApp(overrides.webRoot));
   app.use(
     cors({
       origin: config.frontendOrigin,
       credentials: true,
     })
   );
-  app.disable('x-powered-by');
   app.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -98,13 +104,17 @@ export function createApp(config: AppConfig = env, overrides: AppOverrides = {})
 // What the server runs. Unless Gemini is chosen, the key is dropped so nothing can reach it.
 export function createConfiguredApp(config: AppConfig = env): Express {
   const voice = config.nodeEnv === 'development' ? installedVoice() : null;
+  const webRoot = config.nodeEnv === 'production' ? builtWebApp() : undefined;
   if (config.aiMode === 'gemini')
-    return createApp(
-      config,
-      voice ? { geminiService: withNaturalVoice(createGeminiService(config), voice) } : {}
-    );
+    return createApp(config, {
+      webRoot,
+      ...(voice && {
+        geminiService: withNaturalVoice(createGeminiService(config), voice),
+        studyQuestionSolver: withPreparedSpeech(createStudyQuestionSolver(config), voice),
+      }),
+    });
   const offline = { ...config, geminiApiKey: '', geminiConfigured: false };
-  return createApp(offline, createSampleAi(createNoteReader(offline), voice));
+  return createApp(offline, { webRoot, ...createSampleAi(createNoteReader(offline), voice) });
 }
 
 const isEntrypoint = process.argv[1] === fileURLToPath(import.meta.url);

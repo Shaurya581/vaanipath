@@ -1,0 +1,5 @@
+{
+  "name": "VaaniPath",
+  "description": "A multilingual AI study companion for English, Hindi, Hinglish and Tamil.",
+  "requestFramePermissions": ["microphone", "camera"]
+}

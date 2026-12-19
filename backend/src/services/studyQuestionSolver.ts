@@ -94,6 +94,18 @@ function containsExactQuote(source: string, quote: string) {
   );
 }
 
+// The model sometimes misspells Hindi and Tamil terms. When the material is in the same script, show
+// only terms found in it. Word endings change (ஒடுங்கல், ஒடுங்கலில்), so ignore a final vowel sign.
+function termsInMaterial(terms: string[], resource: StudyResource, language: LanguageCode) {
+  const source = normalize(resource.text ?? resource.pageTexts?.join('\n') ?? '');
+  const script = language === 'hi' ? /\p{Script=Devanagari}/u : /\p{Script=Tamil}/u;
+  if (!['hi', 'ta'].includes(language) || !script.test(source)) return terms;
+  const found = terms.filter((term) =>
+    normalize(term).split(' ').every((word) => source.includes(word.replace(/\p{M}+$/u, '')))
+  );
+  return found.length ? found : terms;
+}
+
 export function resourceReference(resource: StudyResource, pageNumber: number | null, language: LanguageCode) {
   if (!pageNumber) return `${resource.displayName} · ${resource.mimeType === 'text/plain' ? 'Notes' : 'Image'}`;
   const pageLabel =
@@ -129,6 +141,7 @@ export function textReference(resource: StudyResource, quote: string, section: s
 }
 
 const MAX_PDF_TEXT_CHARS_PER_REQUEST = 500_000;
+const MAX_IMAGE_QUOTE_WORDS = 12;
 
 function inputParts(resources: StudyResource[]) {
   let remainingPdfText = MAX_PDF_TEXT_CHARS_PER_REQUEST;
@@ -251,7 +264,12 @@ export function createStudyQuestionSolver(config: AppConfig): StudyQuestionSolve
       }
 
       const resource = input.resources.find((item) => item.resourceId === parsed.sourceResourceId);
-      const quote = parsed.evidenceQuote?.trim();
+      const fullQuote = parsed.evidenceQuote?.trim();
+      // The model often quotes a whole sentence from a photo. Its first 12 words are still an exact
+      // quote, and the separate check below must find them in the photo.
+      const quote = resource?.mimeType.startsWith('image/')
+        ? fullQuote?.split(/\s+/u).slice(0, MAX_IMAGE_QUOTE_WORDS).join(' ')
+        : fullQuote;
       if (
         !resource ||
         !quote ||
@@ -280,12 +298,12 @@ export function createStudyQuestionSolver(config: AppConfig): StudyQuestionSolve
           evidenceStatus: 'supported',
           directAnswer: parsed.directAnswer,
           stepByStepExplanation: parsed.stepByStepExplanation,
-          importantConcepts: parsed.importantConcepts,
+          importantConcepts: termsInMaterial(parsed.importantConcepts, resource, input.language),
         };
       }
 
       const isPdf = resource.mimeType === 'application/pdf';
-      const maxWords = isPdf ? 24 : 12;
+      const maxWords = isPdf ? 24 : MAX_IMAGE_QUOTE_WORDS;
       if (quote.split(/\s+/u).length > maxWords) return unavailableAnswer(input.language);
       const pageNumber = parsed.pageNumber;
       if (isPdf && (!pageNumber || pageNumber < 1 || pageNumber > (resource.pageCount ?? 0))) {
@@ -352,7 +370,7 @@ export function createStudyQuestionSolver(config: AppConfig): StudyQuestionSolve
         ...publicBase,
         directAnswer: parsed.directAnswer,
         stepByStepExplanation: parsed.stepByStepExplanation,
-        importantConcepts: parsed.importantConcepts,
+        importantConcepts: termsInMaterial(parsed.importantConcepts, resource, input.language),
         textbookReference: resourceReference(resource, pageNumber, input.language),
         isAvailableInText: true,
         evidenceStatus: 'supported',

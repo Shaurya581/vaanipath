@@ -192,6 +192,22 @@ export function withNaturalVoice(service: GeminiService, voice: LocalVoice): Gem
   };
 }
 
+/** Loads the voice once notes are in, and makes the speech as soon as Gemini has answered. */
+export function withPreparedSpeech(solver: StudyQuestionSolver, voice: LocalVoice): StudyQuestionSolver {
+  return {
+    async summarize(input) {
+      const summary = await solver.summarize(input);
+      voice.prepare('', input.language);
+      return summary;
+    },
+    async solve(input) {
+      const answer = await solver.solve(input);
+      voice.prepare([answer.directAnswer, ...answer.stepByStepExplanation].join(' \n'), input.language);
+      return answer;
+    },
+  };
+}
+
 export function createSampleAi(readImage: ReadImage, voice: LocalVoice | null = null) {
   const imageText = new WeakMap<Buffer, Promise<string>>();
   function readOnce(image: Buffer): Promise<string> {

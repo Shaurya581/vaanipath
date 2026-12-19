@@ -1,3 +1,11 @@
+FROM node:24-bookworm-slim AS web
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/src ./src
+RUN npm run build
+
 FROM node:24-bookworm-slim AS build
 WORKDIR /app/backend
 COPY backend/package*.json ./
@@ -14,7 +22,9 @@ ENV NODE_ENV=production ENABLE_DEMO_MODE=false PORT=8080
 COPY --from=build /app/backend/node_modules ./node_modules
 COPY --from=build /app/backend/dist ./dist
 COPY backend/package.json ./
+COPY backend/voice/recordings ./voice/recordings
 COPY firebase/seed /app/firebase/seed
+COPY --from=web /app/frontend/dist /app/frontend/dist
 USER node
 EXPOSE 8080
 CMD ["node", "dist/index.js"]
