@@ -25,10 +25,12 @@ The account must be a personal Google Account that has never had paid Cloud Bill
 
 1. Push the code to a private GitHub repository.
 2. In [AI Studio Build](https://ai.studio/build), select **+**, then **Import from GitHub**.
-3. In **Settings > Secrets**, check that `GEMINI_API_KEY` is set. Choose a key from a project without billing.
+3. In **Settings > Secrets**, choose a `GEMINI_API_KEY` from a project without billing, then select **Apply changes**. The choice is not saved until you do.
 4. Test the preview, then select **Publish** and **Continue with free URL**. Stop if it asks for billing.
 
-The root [package.json](../package.json) installs, builds and starts the app and its API as one server with live Gemini answers. [metadata.json](../metadata.json) lets the preview use the microphone.
+The root [package.json](../package.json) installs, builds and starts the app and its API as one server with live Gemini answers. [metadata.json](../metadata.json) lets the preview use the microphone. Its `majorCapabilities` line tells AI Studio that the server calls Gemini. Without that line the server receives the text `MY_GEMINI_API_KEY` instead of the key, and Gemini answers "API key not valid".
+
+After an import, AI Studio's GitHub panel may offer only a force push, which replaces the code on GitHub. Do not use it to bring changes in. Make the same change in AI Studio, or import the repository again, then select **Republish**.
 
 The Starter Tier has no Secret Manager. AI Studio keeps the key as a server-side secret instead. It runs at most one instance, which suits the guest sessions held in memory. AI Studio may change the imported code to make it build, so review its changes and repeat the live checks on the published address.
 

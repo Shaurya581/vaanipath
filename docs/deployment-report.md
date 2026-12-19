@@ -2,7 +2,9 @@
 
 19 December 2026
 
-**Live address:** not deployed yet. The free route is Google AI Studio with the Cloud Run Starter Tier. It needs the owner's Google sign-in, an eligible account and the code on GitHub.
+**Live address:** https://vaanipath.ai.studio
+
+It was published on 19 December 2026 from Google AI Studio to Google Cloud Run, on the free Starter Tier. No billing account or card is used.
 
 VaaniPath is a study companion for English, Hindi, Hinglish and Tamil. A student adds notes, a photo or a PDF and asks by voice or text. The app explains the answer from that material, reads it aloud and sets a short quiz.
 
@@ -10,40 +12,43 @@ VaaniPath is a study companion for English, Hindi, Hinglish and Tamil. A student
 
 | Part | Choice |
 |---|---|
-| Hosting | One Google Cloud Run service for the browser app and the API |
+| Hosting | One Google Cloud Run service for the browser app and the API, published from Google AI Studio |
 | Summaries, speech recognition, answers and quizzes | `gemini-3.5-flash-lite` |
 | Spoken answers | `gemini-3.8-flash-tts` |
-| Gemini key | Kept on the server: AI Studio Secrets on the free Starter Tier, or Google Cloud Secret Manager on a project with billing |
+| Gemini key | Kept on the server in AI Studio Secrets. It is not in the browser code or the repository. The free tier has no Secret Manager |
 | Access | Guest entry, no account needed |
 
 Every answer comes from a live Gemini call. The server then checks that the quoted source text really is in the student's material. If it is not, the app says the answer was not found.
 
 ## Live checks
 
-These ran on a local copy of the release, built from the files that will be uploaded and started with the release settings. They used real Gemini calls in Chrome.
+These ran in Chrome on the live address after publishing, with real Gemini calls. The address also reports that Gemini is set up and that sample answers are off.
 
 | | English | Hindi | Hinglish | Tamil |
 |---|---|---|---|---|
 | Study material | PDF | Photo | Typed notes | Typed notes |
 | Spoken question understood | Yes | Yes | Yes | Yes |
 | Correct answer with its source | Yes | Yes | Yes | Yes |
-| Gemini voice starts after Play | 7.0 s | 6.9 s | 10.4 s | 9.1 s |
+| Answer read aloud | Gemini voice, after 7.5 s | Gemini voice, after 7.3 s | Gemini voice, after 11.7 s | Device voice |
 | Quiz made and marked correctly | Yes | Yes | Yes | Yes |
 | Question outside the material marked "not found" | Yes | Yes | Yes | Yes |
 
-The spoken questions were recordings played into Chrome as its microphone.
+The spoken questions were recordings played into Chrome as its microphone. Hindi and Tamil ran at phone width.
 
-Automated tests use simulated Gemini replies: 303 backend tests passed with 1 skipped, and 101 frontend tests passed.
+The Tamil answer used the device's own voice because the free Gemini voice was not available, most likely because the day's free limit was used up. Earlier the same day, the Gemini voice read a Tamil answer to the end on a local copy of the release.
+
+Automated tests use simulated Gemini replies: 309 backend tests passed with 1 skipped, and 101 frontend tests passed.
 
 ## Known limits
 
 - Guest sessions last up to one hour and are not saved afterwards.
+- The source check is strict. One Tamil question that the notes did cover was first shown as not confirmed. The same question was answered correctly in three repeat tries.
 - Gemini is sometimes busy. The app retries for up to 25 seconds, so some answers and quizzes take longer.
-- The free Gemini plan allows only about 10 spoken answers a day. After that the visitor's device reads the answer.
+- The free Gemini plan allows only about 10 spoken answers a day for all visitors together. After that the visitor's device reads the answer.
+- The free plan also limits how many AI requests all visitors can make. When the limit is reached, the app asks the visitor to wait and try again.
 - The teacher page counts real, anonymous guest questions. It recognises only plant-nutrition topics by name and shows the rest as "General question".
 
 ## Not tested
 
-- The live Cloud Run address
 - A person speaking into a real microphone
 - A physical phone
