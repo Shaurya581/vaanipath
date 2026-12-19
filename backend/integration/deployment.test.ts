@@ -65,6 +65,16 @@ it('starts the same live release from the repository root', () => {
     trustProxyHops: 1,
   });
 });
+it('needs one plain install at the root, with the versions the two parts are tested with', () => {
+  const { scripts, dependencies } = JSON.parse(read('package.json'));
+  // Hosts may skip install scripts, so the start must not depend on one.
+  expect(Object.keys(scripts).sort()).toEqual(['build', 'dev', 'start']);
+  for (const part of ['backend', 'frontend']) {
+    const { packages } = JSON.parse(read(part + '/package-lock.json'));
+    for (const name of Object.keys(packages[''].dependencies))
+      expect([name, dependencies[name]]).toEqual([name, packages['node_modules/' + name].version]);
+  }
+});
 it('supports explicitly configured Cloud Run identity while rejecting ambiguous credential modes', () => {
   const settings = { NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'demo-vaanipath' };
   expect(loadEnv(settings).firebaseConfigured).toBe(false);
