@@ -98,17 +98,17 @@ describe('Gemini SDK requests', () => {
   });
 
   it('returns a clear device-speech fallback when the TTS provider rate-limits a chunk', async () => {
-    vi.stubGlobal(
-      'fetch',
-      async () =>
-        Response.json({ error: { code: 429, message: 'quota exceeded' } }, { status: 429 }),
+    const sent = vi.fn(async () =>
+      Response.json({ error: { code: 429, message: 'quota exceeded' } }, { status: 429 })
     );
+    vi.stubGlobal('fetch', sent);
     const service = createGeminiService(loadEnv({ GEMINI_API_KEY: 'test-only' }));
     await expect(service.synthesizeSpeech({ text: 'வணக்கம்', language: 'ta' })).resolves.toMatchObject({
       fallbackRecommended: true,
       audioBase64: null,
       reason: expect.stringContaining('rate-limited'),
     });
+    expect(sent).toHaveBeenCalledOnce();
   });
 });
 
@@ -173,11 +173,38 @@ describe('a busy provider', () => {
     expect(paths).toHaveLength(2);
   });
 
-  it.each([400, 403, 429, 500])('never repeats a %i', async (status) => {
+  it.each([400, 403, 500])('never repeats a %i', async (status) => {
     const { sent, result } = replies(status);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await result).toBe(status);
     expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  const modelsAsked = (sent: ReturnType<typeof replies>['sent']) =>
+    (sent.mock.calls as unknown as [string][]).map(([url]) => /models\/(.+):/.exec(url)?.[1]);
+
+  it('asks the backup model once when the limit of the main model is used up', async () => {
+    const { sent, result } = replies(429);
+    expect(await result).toBe('What is rain?');
+    expect(modelsAsked(sent)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  });
+
+  it('keeps using the backup model when it is busy', async () => {
+    const { sent, result } = replies(429, 503);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await result).toBe('What is rain?');
+    expect(modelsAsked(sent)).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3.1-flash-lite',
+    ]);
+  });
+
+  it('reports the limit when both models are used up, without asking again', async () => {
+    const { sent, result } = replies(429, 429, 429);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await result).toBe(429);
+    expect(sent).toHaveBeenCalledTimes(2);
   });
 });
 

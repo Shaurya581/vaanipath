@@ -14,6 +14,7 @@ VaaniPath is a study companion for English, Hindi, Hinglish and Tamil. A student
 |---|---|
 | Hosting | One Google Cloud Run service for the browser app and the API, published from Google AI Studio |
 | Summaries, speech recognition, answers and quizzes | `gemini-3.5-flash-lite` |
+| Backup for these when the day's free limit is reached | `gemini-3.1-flash-lite` |
 | Spoken answers | `gemini-3.8-flash-tts` |
 | Gemini key | Kept on the server in AI Studio Secrets. It is not in the browser code or the repository. The free tier has no Secret Manager |
 | Access | Guest entry, no account needed |
@@ -37,7 +38,7 @@ The spoken questions were recordings played into Chrome as its microphone. Hindi
 
 The Tamil answer used the device's own voice because the free Gemini voice was not available, most likely because the day's free limit was used up. Earlier the same day, the Gemini voice read a Tamil answer to the end on a local copy of the release.
 
-Automated tests use simulated Gemini replies: 309 backend tests passed with 1 skipped, and 101 frontend tests passed.
+Automated tests use simulated Gemini replies: 311 backend tests passed with 1 skipped, and 101 frontend tests passed.
 
 ## Known limits
 
@@ -45,7 +46,7 @@ Automated tests use simulated Gemini replies: 309 backend tests passed with 1 sk
 - The source check is strict. One Tamil question that the notes did cover was first shown as not confirmed. The same question was answered correctly in three repeat tries.
 - Gemini is sometimes busy. The app retries for up to 25 seconds, so some answers and quizzes take longer.
 - The free Gemini plan allows only about 10 spoken answers a day for all visitors together. After that the visitor's device reads the answer.
-- The free plan also limits how many AI requests all visitors can make. When the limit is reached, the app asks the visitor to wait and try again.
+- The free plan allows 500 requests a day and 15 a minute for each of the two text models, for all visitors together. When both limits are reached, the app asks the visitor to wait and try again.
 - The teacher page counts real, anonymous guest questions. It recognises only plant-nutrition topics by name and shows the rest as "General question".
 
 ## Not tested
